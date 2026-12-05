@@ -53,7 +53,7 @@
   $('acct-language').value=['en','fa','ar'].includes(document.documentElement.lang)?document.documentElement.lang:'en';
   root.querySelectorAll('[data-account-message]').forEach(el=>el.textContent=t(el.dataset.accountMessage));
   profile();renderOrders();activity();settings?.paint();if(!$('acct-success').hidden)welcome();
-  const tracking=$('tc45-tracking');if(tracking){tracking.querySelector('h2').textContent=t('Track your orders');tracking.querySelector('.tc45-tracking-note').textContent=t('Only orders associated with your signed-in account appear here.');tracking.querySelector('.tc45-track-head button').setAttribute('aria-label',t('Close tracking'));const buttons=tracking.querySelectorAll('.tc45-track-panel>button');if(buttons[0])buttons[0].textContent=t('Refresh orders');if(buttons[1])buttons[1].textContent=t('Support')}
+
  }
  function sync(){
   const next=auth()?.user||null,id=next?.id||null;

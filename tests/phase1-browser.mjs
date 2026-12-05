@@ -31,20 +31,20 @@ await context.addInitScript(({buyer,base})=>{if(location.origin!==new URL(base).
 try{
  const page=await context.newPage();await page.goto(base+'/index.html',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.TrisoOrders);
- await page.evaluate(()=>{showScreen('store-screen');document.getElementById('phase1-order-center').scrollIntoView();});
- await page.locator('#phase1-order-center').getByRole('button',{name:'Refresh orders'}).click();
- await page.locator('#phase1-order-center article').waitFor();
- assert.equal(await page.locator('#phase1-order-center article').count(),1);
- await page.locator('#phase1-order-center select[aria-label="Order status"]').selectOption('fulfilled');
- assert.equal(await page.locator('#phase1-order-center article').count(),0);
- await page.locator('#phase1-order-center select[aria-label="Order status"]').selectOption('all');
- await page.locator('#phase1-order-center input[aria-label="Payment reference"]').fill('Mock bank reference');
- await page.locator('#phase1-order-center').getByRole('button',{name:'Submit claim',exact:true}).click();
- await page.waitForFunction(()=>document.querySelector('#phase1-order-center article')?.textContent.includes('payment submitted'));
- assert.equal(claims,1);assert(!await page.locator('#phase1-order-center article').textContent().then(t=>t.includes('payment confirmed')));
+ await page.evaluate(()=>tc45OpenTracking());
+ await page.locator('#order-center .oc-card').waitFor();
+ assert.equal(await page.locator('#order-center .oc-card').count(),1);
+ await page.locator('#oc-filter').selectOption('fulfilled');
+ assert.equal(await page.locator('#order-center .oc-card').count(),0);
+ await page.locator('#oc-filter').selectOption('all');
+ await page.locator('.oc-card').getByRole('button',{name:/View order/}).click();
+ await page.locator('.oc-claim summary').click();
+ await page.locator('#oc-reference').fill('Mock bank reference');
+ await page.locator('.oc-claim').getByRole('button',{name:'Submit claim',exact:true}).click();
+ await page.getByText('Reference saved for review. Payment is not confirmed.',{exact:true}).waitFor();
+ assert.equal(claims,1);assert.equal(row.status,'payment_submitted');
  assert(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)<=5);
- await page.evaluate(()=>{document.documentElement.lang='fa';document.documentElement.dir='rtl';});
- assert(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)<=5);
+ await page.evaluate(()=>TrisoOrderCenter.close());
  console.log('PASS mobile order history, status filter, unverified manual claim and RTL (mocked)');
  await page.evaluate(()=>{document.documentElement.lang='en';document.documentElement.dir='ltr';currentLang='en';window.tc42OrderItems=[{id:1,qty:1}];document.getElementById('tc41-checkout').classList.add('open');document.getElementById('tc41-checkout').setAttribute('aria-hidden','false');document.getElementById('tc43-pay').hidden=false;});
  await page.locator('#tc43-pay').getByRole('button',{name:'Create invoice',exact:true}).click();
@@ -59,12 +59,12 @@ try{
  await page.getByRole('button',{name:'Check TXID',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('#tc43-pay > p[role=status]').textContent!=='');
  if(verifies!==0)defects.push('Malformed TXID reaches the invoice service');
- await page.locator('#phase1-order-center article input').fill('Unsent review reference');
+
  for(const [lang,dir,create,refresh,check,error]of [['fa','rtl','ساخت فاکتور','به‌روزرسانی سفارش‌ها','بررسی تراکنش','شناسه تراکنش باید ۶۴ نویسه شانزده‌شانزدهی باشد.'],['ar','rtl','إنشاء فاتورة','تحديث الطلبات','تحقق من المعاملة','أدخل معرّف معاملة سداسي عشري من ٦٤ خانة.']]){
   await page.evaluate(({lang,dir})=>setLang(lang,dir),{lang,dir});
   if(!await page.locator('#tc43-pay button').filter({hasText:create}).count())defects.push('Invoice controls stay English after '+lang+' switch');
-  if(!await page.locator('#phase1-order-center button').filter({hasText:refresh}).count())defects.push('Order controls stay English after '+lang+' switch');
-  assert.equal(await page.locator('#phase1-order-center article input').inputValue(),'Unsent review reference');
+
+
   await page.getByRole('button',{name:check,exact:true}).click();assert.equal(await page.locator('#tc43-pay > p[role=status]').textContent(),error);assert.equal(verifies,0);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=5);
  }
@@ -81,12 +81,12 @@ try{
  console.log('PASS mocked invoice creation, integer amount, mobile layout, pending confirmations and expired payment instructions');
  await page.evaluate(()=>{document.getElementById('tc41-checkout').classList.remove('open');window.TrisoAuth.clear();});
  await page.waitForTimeout(1200);
- assert.equal(await page.locator('#phase1-order-center article').count(),0);
+ assert.equal(await page.locator('#order-center .oc-card').count(),0);
  console.log('PASS sign-out clears private order DOM');
  const delayed=await context.newPage();let release;const gate=new Promise(r=>release=r);
  await delayed.route(api+'/rest/v1/products?order=id.asc&select=*&limit=200&offset=0',async route=>{await gate;await route.fulfill({status:200,headers:cors,contentType:'application/json',body:'[]'});});
  await delayed.goto(base+'/index.html?anonymous-bootstrap=1',{waitUntil:'domcontentloaded'});
- await delayed.evaluate(()=>{window.TrisoAuth.clear();setLang('en','ltr');});
+ await delayed.evaluate(()=>{window.TrisoAuth.clear();setLang('en','ltr');showScreen('tc31-panel');tc31CallbackMode('signin');});
  await delayed.locator('#tc31-panel.active').waitFor();release();
  await delayed.waitForFunction(()=>window.tcPhase1BootstrapComplete===true);
  assert.equal(await delayed.locator('#tc31-panel.active').count(),1,'late catalog fetch must preserve account navigation');

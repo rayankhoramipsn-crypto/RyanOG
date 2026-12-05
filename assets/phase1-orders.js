@@ -11,7 +11,7 @@
  const statuses={all:['all','همه','الكل'],awaiting_payment:['awaiting payment','در انتظار پرداخت','بانتظار الدفع'],payment_submitted:['payment submitted','ادعای پرداخت ارسال شده','تم إرسال ادعاء الدفع'],payment_review:['payment review','بررسی پرداخت','مراجعة الدفع'],paid:['paid','پرداخت‌شده','مدفوع'],fulfillment_pending:['fulfillment pending','در انتظار تحویل','بانتظار التسليم'],fulfilled:['fulfilled','تحویل‌شده','تم التسليم'],cancelled:['cancelled','لغوشده','ملغى'],disputed:['disputed','مورد اختلاف','متنازع عليه'],refunded:['refunded','بازپرداخت‌شده','مسترد']};
  const statusText=s=>statuses[s]?t(...statuses[s]):s.replaceAll('_',' ');
  async function token(){return await window.tc42AccessToken?.()||window.TrisoAuth?.read()?.access_token;}
- async function api(path,body){const actor=window.TrisoAuth?.read()?.user?.id;const jwt=await token();if(actor!==window.TrisoAuth?.read()?.user?.id||jwt!==window.TrisoAuth?.read()?.access_token)throw Error(t('Account changed. Refresh and try again.','حساب تغییر کرد. صفحه را به‌روزرسانی کنید.','تغير الحساب. حدّث الصفحة وحاول مجددًا.'));if(!jwt)throw Error(t('Sign in to view orders.','برای مشاهده سفارش‌ها وارد شوید.','سجل الدخول لعرض الطلبات.'));const r=await fetch(base+'/rest/v1/'+path,{method:body===undefined?'GET':'POST',headers:{apikey:key,Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});const d=await r.json();if(!r.ok)throw Object.assign(Error('Order service unavailable'),{status:r.status});return d;}
+ async function api(path,body){const actor=window.TrisoAuth?.read()?.user?.id;const jwt=await token();if(actor!==window.TrisoAuth?.read()?.user?.id||jwt!==window.TrisoAuth?.read()?.access_token)throw Error(t('Account changed. Refresh and try again.','حساب تغییر کرد. صفحه را به‌روزرسانی کنید.','تغير الحساب. حدّث الصفحة وحاول مجددًا.'));if(!jwt)throw Error(t('Sign in to view orders.','برای مشاهده سفارش‌ها وارد شوید.','سجل الدخول لعرض الطلبات.'));const r=await fetch(base+'/rest/v1/'+path,{method:body===undefined?'GET':'POST',headers:{apikey:key,Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});const d=await r.json();if(actor!==window.TrisoAuth?.read()?.user?.id||jwt!==window.TrisoAuth?.read()?.access_token)throw Error(t('Account changed. Refresh and try again.','حساب تغییر کرد. صفحه را به‌روزرسانی کنید.','تغير الحساب. حدّث الصفحة وحاول مجددًا.'));if(!r.ok)throw Object.assign(Error('Order service unavailable'),{status:r.status});return d;}
  let retry=null;
  async function create(items){
    const owner=window.TrisoAuth?.read()?.user?.id,cart=JSON.stringify(items);
@@ -32,13 +32,15 @@
  const listeners=new Set();
  function snapshot(){const owner=window.TrisoAuth?.read()?.user?.id;return {owner,rows:owner&&owner===rowOwner?rows.map(o=>({...o})):[],state:owner===rowOwner?loadState:'idle',error:owner===rowOwner&&loadError,hasData:owner===rowOwner&&hasData}}
  function publish(){for(const fn of listeners)fn(snapshot())}
- function resetOrders(){generation++;pendingLoad=null;refresh.disabled=false;rows=[];rowOwner=null;loadState='idle';loadError=false;hasData=false;list.replaceChildren();publish()}
+ function resetOrders(){window.tc42LastOrderId=null;generation++;pendingLoad=null;refresh.disabled=false;rows=[];rowOwner=null;loadState='idle';loadError=false;hasData=false;list.replaceChildren();publish()}
  function button(label,fn){const b=node('button',label);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){feedback.textContent=e.message}finally{b.disabled=false}};return b;}
  const refresh=button(()=>t('Refresh orders','به‌روزرسانی سفارش‌ها','تحديث الطلبات'),load);
  root.append(filter,refresh,feedback,list);
- const host=adminPage?document.getElementById('dashboard'):(document.querySelector('#store-screen')||document.querySelector('main'));
- if(!host)return;host.append(root);
+ // Customer UI lives exclusively inside the Account Dashboard. Other pages use only the API.
+ const host=adminPage?document.getElementById('dashboard'):null;
+ if(host)host.append(root);
  function render(){
+   if(!adminPage)return;
    list.replaceChildren();for(const [n]of localized)if(!n.isConnected)localized.delete(n);const user=window.TrisoAuth?.read()?.user;
    for(const o of rows.filter(o=>filter.value==='all'||filter.value===o.status)){
     const card=node('article');card.style.cssText='border:1px solid #355069;padding:14px;margin:12px 0;min-width:0';
@@ -114,9 +116,24 @@
 
  new MutationObserver(repaint).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  filter.onchange=render;
- async function market(requestId){const id=await api('rpc/phase1_market_order',{p_request:requestId});await load();root.scrollIntoView({behavior:'smooth',block:'start'});return id;}
+ async function market(requestId){const id=await api('rpc/phase1_market_order',{p_request:requestId});await load();return id;}
  async function get(id){const owner=window.TrisoAuth?.read()?.user?.id;if(!owner||!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id||''))throw Error('Order unavailable');const rows=await api('tc42_orders?select=id,customer_id,seller_id,listing_id,market_request_id,total_amount,commission_usd,currency,status,items,created_at&id=eq.'+encodeURIComponent(id)+'&customer_id=eq.'+encodeURIComponent(owner));if(window.TrisoAuth?.read()?.user?.id!==owner||!Array.isArray(rows)||rows.length!==1||rows[0].customer_id!==owner)throw Error('Order unavailable');return rows[0]}
- window.TrisoOrders={get,create,load,market,beginNew,statusText,snapshot,subscribe:fn=>{listeners.add(fn);fn(snapshot());return ()=>listeners.delete(fn)},reset:resetOrders,open:async()=>{const target=document.getElementById('tc45-tracking-list');if(target&&root.parentElement!==target)target.replaceChildren(root);await load()},close:()=>{if(root.parentElement!==host)host.append(root)}};
+ // Use the canonical RLS-protected tables; never widen customer event/claim visibility.
+ async function inspect(id){
+  const owner=window.TrisoAuth?.read()?.user?.id;
+  if(!owner||rowOwner!==owner||!rows.some(o=>o.id===id&&(o.customer_id===owner||o.seller_id===owner)))throw Error('Order unavailable');
+  const order=rows.find(o=>o.id===id);
+  const [events,claims]=await Promise.all([
+   api('store_order_events?select=id,kind,detail,created_at&order_id=eq.'+encodeURIComponent(id)+'&order=id.desc&limit=100'),
+   order.customer_id===owner?api('store_payment_claims?select=id,method,reference,state,created_at&order_id=eq.'+encodeURIComponent(id)+'&order=created_at.desc&limit=100'):Promise.resolve([])
+  ]);
+  if(owner!==window.TrisoAuth?.read()?.user?.id||!Array.isArray(events)||!Array.isArray(claims))throw Error('Order unavailable');
+  return {events,claims};
+ }
+ async function transition(id,status,note=null){await api('rpc/phase1_transition',{p_order:id,p_status:status,p_note:note});await load()}
+ async function submitClaim(id,method,reference){await api('rpc/phase1_submit_claim',{p_order:id,p_method:method,p_reference:reference});await load()}
+ window.TrisoOrders={get,create,load,market,beginNew,statusText,snapshot,inspect,transition,submitClaim,subscribe:fn=>{listeners.add(fn);fn(snapshot());return ()=>listeners.delete(fn)},reset:resetOrders,
+ open:id=>adminPage?load():window.TrisoOrderCenter?.open(id),close:()=>window.TrisoOrderCenter?.close()};
  const selected=new URLSearchParams(location.search).get('product');
  if(/^[0-9]{1,18}$/.test(selected||'') && typeof window.openProduct==='function'){
   let attempts=0;const timer=setInterval(()=>{attempts++;if(typeof state!=='undefined' && state.products?.some(p=>String(p.id)===selected)){clearInterval(timer);window.openProduct(selected);}else if(attempts>=100)clearInterval(timer);},100);

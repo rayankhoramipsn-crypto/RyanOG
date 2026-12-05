@@ -75,6 +75,17 @@ try{
   assert.equal(await one(db,'SELECT total_amount FROM tc42_orders WHERE id=$1',[id]),'30.00');
   assert.equal(await one(db,'SELECT count(*)::int FROM store_crypto_invoice'),before);
  });
+ await check('Order Center detail reads preserve private event and reference boundaries',async()=>{
+  const id=await order();await as('authenticated',buyer,c=>one(c,"SELECT phase1_submit_claim($1,'CONTACT_SUPPORT','synthetic-reference-only')",[id]));
+  assert.equal(await as('authenticated',buyer,c=>one(c,'SELECT count(*)::int FROM store_order_events WHERE order_id=$1',[id])),1);
+  assert.equal(await as('authenticated',other,c=>one(c,'SELECT count(*)::int FROM store_order_events WHERE order_id=$1',[id])),0);
+  assert.equal(await as('authenticated',seller,c=>one(c,'SELECT count(*)::int FROM store_payment_claims WHERE order_id=$1',[id])),0);
+  assert.equal(await as('authenticated',other,c=>one(c,'SELECT count(*)::int FROM tc42_orders WHERE id=$1',[id])),0);
+  assert.equal(await as('authenticated',buyer,c=>one(c,'SELECT count(*)::int FROM store_payment_claims WHERE order_id=$1',[id])),1);
+  // Existing revocation scenario removed the admin role; restore it only in this disposable fixture.
+  await db.query("UPDATE auth.users SET raw_app_meta_data='{\"role\":\"admin\"}' WHERE id=$1",[admin]);
+  assert.deepEqual(await as('authenticated',admin,async c=>(await c.query('SELECT kind FROM store_order_events WHERE order_id=$1 ORDER BY kind',[id])).rows.map(r=>r.kind)),['order_created','payment_claim','status_changed']);
+ });
  if(process.env.RUN_ADVISORS==='1'){
   await mkdir('work',{recursive:true});
   try{const result=await promisify(execFile)('node_modules/.bin/supabase',['db','advisors','--db-url','postgresql://postgres:test-only@127.0.0.1:15439/postgres?sslmode=disable','--type','security'],{timeout:30000,maxBuffer:1024*1024});await writeFile('work/phase1-advisors.log',result.stdout+result.stderr);console.log('Advisors completed; see local log');}

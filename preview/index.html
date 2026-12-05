@@ -1112,16 +1112,6 @@ body{background:#030407!important}
 .tc45-qty-controls span{min-width:16px;text-align:center;font-weight:800;color:#fff}
 .tc45-remove{border:1px solid #724754!important;color:#ffb8c5!important;border-radius:6px!important;padding:8px 10px!important;background:#2b1720!important}
 .tc45-track-btn{width:100%;margin-top:10px;padding:13px;border:1px solid #426980;border-radius:9px;background:#102637;color:#b7eeff;font-weight:800;cursor:pointer}
-.tc45-track{position:fixed;inset:0;z-index:100012;display:none;align-items:center;justify-content:center;background:#000c;backdrop-filter:blur(9px);padding:14px}
-.tc45-track.open{display:flex}.tc45-track-panel{width:min(730px,100%);max-height:88vh;overflow:auto;background:linear-gradient(145deg,#101e2b,#070d15);border:1px solid #3c5e72;border-radius:18px;padding:clamp(18px,3vw,30px);box-shadow:0 25px 100px #000c;color:#e8f7ff}
-.tc45-track-head{display:flex;justify-content:space-between;align-items:start;gap:10px;border-bottom:1px solid #304a5d;padding-bottom:20px;margin-bottom:18px}.tc45-track-head h2{font-size:clamp(23px,3vw,32px);margin:5px 0}.tc45-track-head small{letter-spacing:.16em;color:#94def4}
-.tc45-track-head button{background:#182c3d;border:1px solid #436075;border-radius:8px;color:#fff;padding:10px 15px;cursor:pointer}
-.tc45-order{background:#0a1722;border:1px solid #2b4558;border-radius:12px;padding:18px;margin:13px 0}.tc45-order-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.tc45-order-top strong{color:#d3f3ff}.tc45-order small{color:#9fb9c9;display:block;margin-top:9px}
-.tc45-status{border:1px solid #3a718a;color:#a9ebff;background:#102c3d;border-radius:30px;padding:6px 12px;font:800 10px Inter,Arial,sans-serif;letter-spacing:.06em}
-.tc45-progress{display:flex;gap:6px;margin:18px 0}.tc45-progress i{height:5px;background:#284053;flex:1;border-radius:8px}.tc45-progress i.done{background:#a7ecff}
-.tc45-order button{border:1px solid #42627a;border-radius:7px;background:#10283a;color:#b7ecff;padding:9px 13px;margin-top:9px;cursor:pointer}
-.tc45-detail{margin-top:13px;padding:12px;background:#07111a;border-radius:8px;color:#b6cddd;font-size:12px;line-height:1.9;overflow-wrap:anywhere}
-.tc45-tracking-note{font:12px/1.7 Inter,Arial,sans-serif;color:#91aebf}
 </style><style id="tc46-css">
 .tc46-admin{border-top:1px solid #38576c;margin:25px 0;padding:20px 0;color:#dff5ff}.tc46-admin h3{font:800 17px Inter,Arial,sans-serif;letter-spacing:.08em;margin-bottom:16px;color:#a7edff}
 .tc46-tabs,.tc46-bar,.tc46-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:14px 0}.tc46-bar strong{margin-right:auto}
@@ -1256,7 +1246,7 @@ body,#store-screen{background:radial-gradient(ellipse 75% 22% at 50% 0%,#271338 
 <link rel="icon" type="image/svg+xml" href="../assets/trisocmd-icon.svg">
 <link rel="alternate icon" type="image/png" sizes="64x64" href="../assets/trisocmd-icon-64.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/trisocmd-apple-touch.png">
-<link rel="stylesheet" href="../assets/phase1-orders.css">
+<link rel="stylesheet" href="../assets/phase1-orders.css?v=orders2">
 <link rel="stylesheet" href="../assets/triso-support.css?v=2"><link rel="stylesheet" href="../assets/triso-content.css?v=account1"><link rel="stylesheet" href="../assets/triso-auth-ui.css">
 <script src="../assets/triso-auth-oauth.js" defer></script>
 <script src="../assets/triso-auth-ui.js?v=settings1" defer></script>
@@ -3244,7 +3234,7 @@ count();
     <div class="tc441-middleman"><strong>◇ Need a middleman?</strong><p>TRISOCMD Middleman Service is a separate service for coordinating transactions, not a payment method.</p><a href="https://t.me/trisooo" target="_blank" rel="noopener noreferrer">REQUEST MIDDLEMAN SERVICE ↗</a></div>
     <label class="tc41-label" for="tc41-contact">CONTACT / TELEGRAM USERNAME (OPTIONAL)</label><input class="tc41-input" id="tc41-contact" maxlength="100" placeholder="@username or email (optional)" autocomplete="off"/>
     <p class="tc41-note">Preview: no order is created by this step. Never treat an unverified transfer or a browser-generated order ID as proof of payment.</p>
-    <button class="tc45-track-btn" onclick="tc45OpenTracking()">VIEW / TRACK MY ORDERS ↗</button><button class="tc41-secondary" id="tc42-save-order" onclick="tc42SaveOrder()">SAVE ORDER TO MY ACCOUNT (SIGN-IN REQUIRED)</button><div id="tc42-order-result" class="tc41-note" role="status"></div><button class="tc41-primary" id="tc41-continue" onclick="tc41Continue()">CONTINUE SECURELY ↗</button>
+    <button class="tc45-track-btn" onclick="tc45OpenTracking(window.tc42LastOrderId)">VIEW / TRACK MY ORDERS ↗</button><button class="tc41-secondary" id="tc42-save-order" onclick="tc42SaveOrder()">SAVE ORDER TO MY ACCOUNT (SIGN-IN REQUIRED)</button><div id="tc42-order-result" class="tc41-note" role="status"></div><button class="tc41-primary" id="tc41-continue" onclick="tc41Continue()">CONTINUE SECURELY ↗</button>
     <button class="tc41-secondary" onclick="tc41CloseCheckout();tc41ToggleChat(true)">ASK SUPPORT FIRST</button>
    </div>
    <div class="tc41-panel"><h3>02 / Your order</h3><div id="tc41-summary"></div><div class="tc41-summary"><strong>SUBTOTAL</strong><strong id="tc41-total">$0.00</strong></div>
@@ -3378,6 +3368,7 @@ count();
    if(!window.TrisoOrders)throw Error('Order center is loading. Please retry.');
    const id=await window.TrisoOrders.create(items);
    if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id))throw Error('Server response could not be verified. Check My Orders before trying again.');
+   window.tc42LastOrderId=id;
    tell('Request saved: #'+id.slice(0,8).toUpperCase()+'. Not paid and not confirmed. Check My Orders for the full record.','success');
    window.tc36LoadOrders?.();
   }catch(e){
@@ -3441,17 +3432,7 @@ count();
  if(typeof old==='function')window.tc41OpenCheckout=function(...args){invoice=null;$('tc43-invoice').style.display='none';$('tc43-txid').value='';status('Sign in to create a secure invoice. No payment is verified yet.');return old(...args)};
 })();
 </script>
-<section id="tc45-tracking" class="tc45-track" aria-hidden="true"><div class="tc45-track-panel" role="dialog" aria-modal="true" aria-labelledby="tc45-title"><div class="tc45-track-head"><div><small>TRISOCMD / CUSTOMER CENTER</small><h2 id="tc45-title">TRACK YOUR ORDERS.</h2><div class="tc45-tracking-note">Only orders associated with your signed-in account appear here.</div></div><button onclick="tc45CloseTracking()" aria-label="Close tracking">✕</button></div><div id="tc45-tracking-list" role="status">Sign in to view your orders.</div><button class="tc45-track-btn" onclick="tc45RefreshTracking()">↻ REFRESH ORDER STATUS</button><button class="tc45-track-btn" onclick="tc45CloseTracking();tc41ToggleChat(true)">CONTACT SUPPORT ↗</button></div></section>
-<script id="tc45-tracking-js">
-(()=>{
- const root=document.getElementById('tc45-tracking');let opener;
- window.tc45OpenTracking=()=>{opener=document.activeElement;root.classList.add('open');root.setAttribute('aria-hidden','false');root.querySelector('button').focus();return window.TrisoOrders?.open()};
- window.tc45CloseTracking=()=>{root.classList.remove('open');root.setAttribute('aria-hidden','true');window.TrisoOrders?.close();if(opener?.isConnected)opener.focus()};
- window.tc45RefreshTracking=()=>window.TrisoOrders?.open();
- root.addEventListener('click',event=>{if(event.target===root)tc45CloseTracking()});
- document.addEventListener('keydown',event=>{if(!root.classList.contains('open'))return;if(event.key==='Escape')tc45CloseTracking();if(event.key==='Tab'){const controls=[...root.querySelectorAll('button,input,select,textarea,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length);const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}}});
-})();
-</script><script id="tc46-secure-admin">
+<script id="tc45-tracking-js">window.tc45OpenTracking=id=>window.TrisoOrderCenter?.open(typeof id==='string'?id:undefined);window.tc45CloseTracking=()=>window.TrisoOrderCenter?.close();window.tc45RefreshTracking=()=>window.TrisoOrders?.load();</script><script id="tc46-secure-admin">
 (()=>{
  const $=id=>document.getElementById(id);
  const say=msg=>{$('tc46-admin-msg').textContent=msg};
@@ -3601,5 +3582,5 @@ function init(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
-</script><script src="../assets/phase1-orders.js?v=account1" defer></script><script src="../assets/store-invoice.js" defer></script><link rel="stylesheet" href="../assets/triso-live-support.css?v=1"><script src="../assets/triso-live-support.js?v=1" defer></script><link rel="stylesheet" href="../assets/triso-admin-support.css?v=1"><script src="../assets/triso-admin-support.js?v=1" defer></script><script src="../assets/triso-support.js?v=4" defer></script><script src="../assets/triso-notifications-v34.js?v=38" defer></script><script src="../assets/triso-notification-onboarding.js?v=1" defer></script><script src="../assets/triso-account-model.js" defer></script><script src="../assets/triso-settings.js?v=2" defer></script><script src="../assets/triso-account.js?v=3" defer></script><script src="../assets/marketplace-auth-return.js?v=1" defer></script></body>
+</script><script src="../assets/phase1-orders.js?v=orders2" defer></script><link rel="stylesheet" href="../assets/triso-order-center.css?v=1"><script src="../assets/triso-order-center.js?v=1" defer></script><script src="../assets/store-invoice.js" defer></script><link rel="stylesheet" href="../assets/triso-live-support.css?v=1"><script src="../assets/triso-live-support.js?v=1" defer></script><link rel="stylesheet" href="../assets/triso-admin-support.css?v=1"><script src="../assets/triso-admin-support.js?v=1" defer></script><script src="../assets/triso-support.js?v=4" defer></script><script src="../assets/triso-notifications-v34.js?v=38" defer></script><script src="../assets/triso-notification-onboarding.js?v=1" defer></script><script src="../assets/triso-account-model.js" defer></script><script src="../assets/triso-settings.js?v=2" defer></script><script src="../assets/triso-account.js?v=orders1" defer></script><script src="../assets/marketplace-auth-return.js?v=1" defer></script></body>
 </html>

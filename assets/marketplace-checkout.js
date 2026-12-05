@@ -21,7 +21,7 @@ function paint(){
  const img=$('checkout-image');img.hidden=!imageUrl;if(imageUrl)img.src=imageUrl;else img.removeAttribute('src');$('checkout-no-image').hidden=!!imageUrl;
  for(const name of ['checkout-title','checkout-platform','checkout-seller','checkout-id','checkout-saved','checkout-state','checkout-item-price','checkout-fee','checkout-discount','checkout-amount','checkout-quote-status'])$(name).textContent='';
  if(quote&&listing&&order){$('checkout-title').textContent=listing.title;$('checkout-platform').textContent=listing.platform||'';$('checkout-seller').textContent=profile?.display_name||t('Seller profile is private');$('checkout-id').textContent=order.id;$('checkout-saved').textContent=usdText(usdCents(order.total_amount),document.documentElement.lang);$('checkout-state').textContent=window.TrisoOrders.statusText(order.status);for(const [target,field]of [['item-price','item_cents'],['fee','fee_cents'],['amount','total_cents']])$('checkout-'+target).textContent=usdText(quote[field],document.documentElement.lang);$('checkout-discount').textContent='−'+usdText(quote.discount_cents,document.documentElement.lang);for(const el of [$('checkout-discount'),$('checkout-discount-label')])el.hidden=method!=='crypto';$('checkout-quote-status').textContent=t(serverValidated?'Server-validated review. Payment and promotion funding remain disabled.':'Estimate only — server pricing verification is pending.')}
- if(order)$('checkout-tracking-content').textContent=order.id+' · '+window.TrisoOrders.statusText(order.status)+' · '+usdText(usdCents(order.total_amount),document.documentElement.lang);else{$('checkout-tracking-content').textContent='';$('checkout-tracking-dialog').close()}
+
 }
 async function reprice(){
  const sequence=++quoteSequence,stamp=generation,chosen=method,actor=auth()?.user?.id;serverValidated=false;const local=checkoutQuote(listing.price,chosen);quote=local;paint();
@@ -49,7 +49,7 @@ async function load(){
 }
 $('checkout-image').onerror=()=>{imageUrl=null;paint()};$('language').onchange=()=>window.TrisoLanguage.set($('language').value);$('checkout-retry').onclick=load;
 for(const el of document.querySelectorAll('[name=method]'))el.onchange=()=>{if(!listing||!order||busy)return;method=el.value;try{sessionStorage.setItem(savedKey(),method)}catch{}message='';reprice()};
-$('checkout-tracking').onclick=()=>{if(order)$('checkout-tracking-dialog').showModal()};$('checkout-tracking-close').onclick=()=>$('checkout-tracking-dialog').close();
+$('checkout-tracking').onclick=()=>{if(order){const url=new URL('index.html',location.href);url.searchParams.set('account','tracking');url.searchParams.set('order',order.id);location.assign(url)}};
 let owner=auth()?.user?.id;function changed(){const next=auth()?.user?.id;if(next!==owner){owner=next;generation++;quoteSequence++;busy=false;order=null;listing=null;quote=null;profile=null;imageUrl=null;message='Sign in to view this order. Return to the listing to continue.';$('checkout-retry').disabled=false;paint()}}
 window.addEventListener('triso:session',changed);window.addEventListener('storage',changed);window.addEventListener('triso:language',paint);
 window.addEventListener('pageshow',event=>{if(event.persisted){changed();load()}});load();
