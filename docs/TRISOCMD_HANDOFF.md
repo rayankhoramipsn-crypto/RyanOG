@@ -1,5 +1,7 @@
 # TRISOCMD continuation handoff
 
+CI browser follow-up (2026-12-06): real undecided notification permission exposed an onboarding card covering Order Center controls. Reproduced locally with native Chromium permission set to prompt (never granted), suppressed onboarding while Order Center is open, and observed account-subview visibility changes. Order regression now asserts native permission remains undecided throughout. Existing explicit opt-in/preferences and provider holds are preserved.
+
 CI correction (2026-12-06): reproduced missing preview Support icons, attribute-order favicon false failures, outdated notification JS/CSS/export assertions and the recovery guard’s unreviewed deferred-file inventory. Added real icon assets to the redirect page, semantic asset/API checks and an explicit deferred inventory with unknown/missing-file rejection. Original six-migration rollback, RLS and provider holds remain unchanged; full CI acceptance must be checked on the current commit. See the [recovery scope](TRISOCMD_WINDOWS_RECOVERY.md).
 
 Order Center (2026-12-06): customer forms below the footer and duplicate tracking modal replaced with one authenticated dashboard subview; EN/FA/AR counters/search/status filters/pagination/details and existing canonical actions. Existing RLS and provider holds preserved; no migration or Live Support change. Focused rendered/SQL verification and hosted limitations: [Order Center](TRISOCMD_ORDER_CENTER.md). Full customer audit timeline remains limited by existing event RLS; real hosted dedicated-account acceptance is pending.
