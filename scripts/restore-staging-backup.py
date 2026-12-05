@@ -22,6 +22,12 @@ MIGRATIONS = [
     '20261111185818_notifications_email_support.sql',
     '20261111200640_storefront_content.sql',
 ]
+# Reviewed later additions are not part of this original six-migration baseline drill.
+# Explicit inventory keeps missing/unknown files fail-closed; never auto-include new SQL.
+DEFERRED_MIGRATIONS = [
+    '20261123163305_account_avatars.sql',
+    '20261123195010_marketplace_checkout_quote.sql',
+]
 FINGERPRINTS = {
     'columns': (184, '03a28dc752050159989ca67326de9053'),
     'constraints': (138, '016eb29a5a5b15472dc1e18315b3b99c'),
@@ -67,7 +73,7 @@ def docker_endpoint(value):
 def migration_sql():
     parts, hashes = [], {}
     actual = sorted(p.name for p in (ROOT / 'supabase/migrations').glob('*.sql'))
-    if actual != MIGRATIONS:
+    if actual != sorted(MIGRATIONS + DEFERRED_MIGRATIONS):
         raise DrillError('Migration inventory changed; review before this recovery drill.')
     for name in MIGRATIONS:
         data = (ROOT / 'supabase/migrations' / name).read_bytes()
@@ -223,6 +229,7 @@ def run_drill(backup, output, image, endpoint, check_migrations=False):
                   'archive_sha256': digest, 'baseline_validation': 'passed',
                   'migration_transaction_rollback': 'passed' if check_migrations else 'not_run',
                   'migration_sha256': hashes,
+                  'deferred_migrations_not_tested': DEFERRED_MIGRATIONS,
                   'source_inventory_comparison': 'owner_required',
                   'storage_binary_recovery': 'not_verified',
                   'hosted_acceptance': 'not_run',

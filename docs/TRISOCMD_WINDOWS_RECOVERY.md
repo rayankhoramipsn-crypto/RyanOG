@@ -48,6 +48,8 @@ On success the runner deletes only its own random container and produces private
 - `private-storage-buckets.json`, `private-storage-objects.json`: bucket configuration and object metadata for separate binary recovery. These contain private names; never publish them.
 - `private-archive-list.txt`: confidential archive inventory; never publish it. `private-diagnostics.log` records only command families, exit codes and fixed error categories. Raw stdout/stderr failures are discarded because PostgreSQL errors can contain customer/Auth values; inspect extension requirements in the private archive inventory, not raw shared logs.
 
+The inventory guard explicitly recognizes the original six scripts plus the separately deferred `20261123163305_account_avatars.sql` and `20261123195010_marketplace_checkout_quote.sql`. The deferred files are reported as **not tested** and are never executed by this baseline drill; missing or unknown migration files still stop it. Their existence does not authorize applying them hosted.
+
 The six migration scripts run only inside the disposable restored database in one transaction followed by **ROLLBACK**; no migration history is repaired or stamped. Baseline fingerprints and counts must still match afterwards. `result.json` exists only after all requested checks and container cleanup succeed. A `.partial` result, an archive listing alone, public extraction alone or a failed restore is not acceptance. If Docker itself fails during cleanup, remove only the identified drill container after reviewing private diagnostics; never prune unrelated containers/volumes.
 
 ## Separate Storage backup — all buckets, metadata plus bytes

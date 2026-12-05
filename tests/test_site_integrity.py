@@ -24,13 +24,25 @@ class Assets(HTMLParser):
  def __init__(self):
   super().__init__()
   self.assets=[]
+  self.icons=[]
  def handle_starttag(self,tag,attrs):
   d=dict(attrs)
+  if tag=="link" and "icon" in d.get("rel","").split() and d.get("type")=="image/svg+xml":self.icons.append(d.get("href"))
   if tag=="script" and d.get("src"):self.assets.append(d["src"])
   if tag=="link" and d.get("rel")=="stylesheet" and d.get("href"):self.assets.append(d["href"])
   if tag=="img" and d.get("src") and "$"+"{" not in d["src"]:self.assets.append(d["src"])
 
 class SiteIntegrity(unittest.TestCase):
+ def test_svg_icon_parser_checks_attributes_not_serialization(self):
+  for html in ['<link rel="icon" type="image/svg+xml" href="brand.svg">',
+               "<link href='brand.svg' type='image/svg+xml' rel='icon'>"]:
+   parser=Assets();parser.feed(html)
+   self.assertEqual(parser.icons,['brand.svg'])
+  parser=Assets();parser.feed('<link rel="stylesheet" href="brand.svg"><link rel="icon" type="image/png" href="brand.png">')
+  self.assertEqual(parser.icons,[])
+  parser.feed('<link rel="icon" type="image/svg+xml" href="a.svg"><link rel="icon" type="image/svg+xml" href="b.svg">')
+  self.assertEqual(len(parser.icons),2) # Duplicate icons must still fail the page-level assertion.
+
  def test_all_html_assets_exist(self):
   for page in ROUTES:
    html=(ROOT/page).read_text(encoding="utf-8")
@@ -85,7 +97,7 @@ class SiteIntegrity(unittest.TestCase):
   for page in pages:
    with self.subTest(page=page):
     text=(ROOT/page).read_text(encoding="utf-8")
-    icons=re.findall(r'<link\s+rel="icon"\s+type="image/svg\+xml"\s+href="([^"]+)"',text)
+    parser=Assets();parser.feed(text);icons=parser.icons
     self.assertEqual(len(icons),1,"Expected exactly one SVG favicon: "+page)
     path=(ROOT/page).parent/icons[0]
     self.assertTrue(path.is_file(),f"{page}: missing {path}")

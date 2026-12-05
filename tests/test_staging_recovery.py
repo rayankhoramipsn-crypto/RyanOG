@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 def load(name, filename):
@@ -38,6 +39,28 @@ class RecoverySafety(unittest.TestCase):
         self.assertEqual(len(hashes), 6)
         self.assertNotIn('\nCOMMIT;',source)
         self.assertIn('CREATE FUNCTION',source)
+
+    def test_reviewed_deferred_migrations_are_not_executed(self):
+        source, hashes = restore.migration_sql()
+        self.assertEqual(list(hashes), restore.MIGRATIONS)
+        self.assertEqual(len(restore.DEFERRED_MIGRATIONS), 2)
+        self.assertNotIn('account-avatars', source)
+        self.assertNotIn('CREATE FUNCTION public.market_checkout_quote', source)
+
+    def test_migration_inventory_still_rejects_unknown_or_missing_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); migrations=root/'supabase/migrations';migrations.mkdir(parents=True)
+            for name in restore.MIGRATIONS+restore.DEFERRED_MIGRATIONS:
+                (migrations/name).write_bytes((ROOT/'supabase/migrations'/name).read_bytes())
+            with patch.object(restore,'ROOT',root):
+                restore.migration_sql()
+                unknown=migrations/'20990101000000_unreviewed.sql';unknown.write_text('SELECT 1;')
+                with self.assertRaises(restore.DrillError):restore.migration_sql()
+                unknown.unlink()
+                for name in [restore.MIGRATIONS[0],restore.DEFERRED_MIGRATIONS[0]]:
+                    file=migrations/name;data=file.read_bytes();file.unlink()
+                    with self.assertRaises(restore.DrillError):restore.migration_sql()
+                    file.write_bytes(data)
 
     def test_inventory_requires_auth_history_and_fingerprints(self):
         good = {'fingerprints':{k:{'objects':c,'fingerprint':h} for k,(c,h) in restore.FINGERPRINTS.items()},
