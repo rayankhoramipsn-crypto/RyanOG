@@ -1,4 +1,17 @@
-# Marketplace checkout review — 2026-11-23
+# Marketplace checkout review
+
+## Checkout gateway update — 2026-12-07 (Asia/Tehran)
+
+- Replaced the review layout with the reference-led header, progress sidebar, payment cards, responsive order summary and a dedicated `?step=payment` gateway state. EN/FA/AR and RTL share the existing persistent language system. Actual canonical buyer order/listing/seller/private signed media only; test fixtures never ship.
+- Continue re-reads the canonical authorized order, approved listing, price and server review quote before navigation. Double-clicks, refresh and Back create no orders or invoices. Main/preview tracking and support carry the actual order ID. Session changes clear private data and discard late responses.
+- Coin/network choices require explicit versioned provider metadata AND an implemented native adapter. An enabled flag alone is insufficient. BTC/LTC are selectable only when explicitly returned; unsupported or revoked selections are rejected/reset against fresh capabilities. Card, PayPal and Binance remain explained, disabled methods. The source GET response adds capability metadata only; no provider, financial POST, RLS or settlement behavior changed.
+- Gateway separates saved order state from payment availability, supports refresh/retry/back/tracking/support, and displays the required unconfigured message. No address, QR, invoice, payment request, payment confirmation, reservation or escrow action is generated. Historical payment state is not inferred from order status; use the existing Order Center.
+
+**Hosted blockers:** read-only staging metadata confirms `market_checkout_quote(uuid,text)` is absent on TRISO TEST. The already-prepared `20261123195010_marketplace_checkout_quote.sql` remains approval-required and unapplied. Without it, the 10% display is explicitly an estimate and the gateway has no authoritative review/payable amount. Even after approval, that RPC is read-only/nonpayable; atomic quote-to-invoice validation, promotion funding/ledger and verified provider settlement are separate gates below. Capability GET changes are source-tested, not deployed to the hosted Edge Function in this task; the older response correctly yields no configured coins. Frontend staging publication does not deploy Edge Functions or migrations.
+
+**Evidence:** focused checkout/gateway Chromium scenarios cover source rendering, valid/rejected capabilities, cent rounding/server quote parity, changed-price revalidation on Continue, ownership/session isolation, stale responses, gateway errors/retry, and meaningful main/preview navigation. Screenshots cover both steps at 390/768/1365/1920 in EN/FA/AR; WCAG A/AA and page-error assertions remain. Isolated PostgreSQL tests exercise the pending quote and existing canonical order builder; they are not hosted JWT/payment acceptance. Existing Listing Details, Account Dashboard, Order Center and Live Support browser suites pass. Current exact test/CI/deployment results are recorded in the task delivery.
+
+## Earlier implementation record — 2026-11-23
 
 PR #37 preserves PR #36 and the canonical marketplace request/order bridge. Staging only; no hosted migrations, customer records, provider settings or production were changed.
 

@@ -6,7 +6,7 @@ export function createStoreHandler({ env, fetcher = fetch, provider = configured
     const cors = { 'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Headers':'authorization, apikey, content-type', 'Access-Control-Allow-Methods':'GET,POST,OPTIONS', 'Cache-Control':'no-store' };
     const json = (value,status=200) => Response.json(value,{status,headers:cors});
     if (req.method === 'OPTIONS') return new Response(null,{status:204,headers:cors});
-    if (req.method === 'GET') return json({enabled:provider.enabled, schema_version:1, paypal_enabled:false, manual_claims:true});
+    if (req.method === 'GET') return json({enabled:provider.enabled, schema_version:1, paypal_enabled:false, manual_claims:true, staging_hold:true, assets:provider.enabled&&Array.isArray(provider.networks)?[...new Set(provider.networks)].filter(n=>['BTC','LTC'].includes(n)).map(n=>({currency:n,networks:[n]})):[]});
     if (req.method !== 'POST') return json({error:'POST required'},405);
     try {
       const base = env('SUPABASE_URL'), key = env('SUPABASE_SERVICE_ROLE_KEY'), anon = env('SUPABASE_ANON_KEY');
