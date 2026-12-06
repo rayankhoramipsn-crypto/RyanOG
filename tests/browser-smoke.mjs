@@ -375,6 +375,7 @@ try{
 
  // V27: review-only requests, duplicate prevention, ownership filters; no live writes.
  const orderPage=await open('/marketplace.html');
+ const checkoutWrites=[];orderPage.on('request',r=>{const u=new URL(r.url());if(u.origin===origin&&r.method()==='POST'&&(/\/functions\/v1\//.test(u.pathname)||/\/rpc\/(store_|phase1_market_order|market_request_purchase|market_submit_txid)/.test(u.pathname)))checkoutWrites.push(u.pathname)});
  const buyer='00000000-0000-4000-8000-000000000088';
  const orderId='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
  const rows=[{id:'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',listing_id:702,listing_title:'Demo Gaming Keyboard',price_usd:49.99,payment_method:'CONTACT_SUPPORT',status:'awaiting_payment_setup',buyer_id:'00000000-0000-4000-8000-000000000077',seller_id:buyer,created_at:'2026-11-01T12:00:00Z',admin_note:'Payment service has not been enabled.'}];
@@ -418,7 +419,16 @@ try{
  await orderPage.waitForURL('**/marketplace-checkout.html?**');
  await orderPage.locator('#checkout-order').waitFor({state:'visible'});
  assert.equal(requests,1,'only one review request created');
- assert.equal(await orderPage.locator('#checkout-pay').isDisabled(),true,'staging payment remains disabled');
+ await orderPage.waitForFunction(()=>!document.querySelector('#checkout-retry').disabled);
+ const writesBeforeGateway=checkoutWrites.length;
+ assert.equal(await orderPage.locator('#checkout-pay').isEnabled(),true,'Continue opens a status screen');
+ await orderPage.locator('#checkout-pay').click();await orderPage.locator('#checkout-gateway').waitFor({state:'visible'});
+ await orderPage.getByText('Payment gateway is not configured yet. No payment has been requested.',{exact:true}).waitFor();
+ assert.match(await orderPage.locator('#gateway-amount').textContent(),/Unavailable/);
+ assert.equal(await orderPage.locator('canvas,input[aria-label=TXID],[data-payment-address]').count(),0,'no fabricated payment collection');
+ assert.equal(checkoutWrites.length,writesBeforeGateway,'status navigation cannot request invoices or duplicate orders');
+ assert.equal(requests,1,'gateway did not create another purchase request');
+ await orderPage.locator('#gateway-back').click();
  await orderPage.locator('#checkout-back').click();await orderPage.locator('#detail-dialog[open]').waitFor();
  assert.equal(await orderPage.locator('#accept').isChecked(),false);
  await orderPage.locator('#request-purchase').evaluate(el=>el.click());
