@@ -20,7 +20,19 @@ try{for(const path of ['/index.html','/preview/index.html']){
  });
  const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+path+'?lang=en');await page.waitForFunction(()=>!!window.TrisoAccountSettings&&!!window.TrisoAccount);if(path==='/index.html')await page.waitForFunction(()=>window.tcPhase1BootstrapComplete);else await page.waitForLoadState('networkidle');
- async function login(email='player@example.test'){await page.evaluate(()=>{showScreen('tc31-panel');tc31CallbackMode('signin')});await page.locator('#tc31-email').fill(email);await page.locator('#tc31-password').fill('synthetic-password-123');await page.locator('#tc-v22-login-submit').click();await page.waitForFunction(()=>document.getElementById('tc31-panel').dataset.authMode==='account')}
+ async function login(email='player@example.test'){
+  await page.evaluate(()=>{
+   showScreen('tc31-panel');tc31CallbackMode('signin');
+   // Sign In schedules email autofocus in rAF. Drain it before Playwright fills another field.
+   return new Promise(resolve=>requestAnimationFrame(resolve));
+  });
+  await page.locator('#tc31-email').fill(email);
+  await page.locator('#tc31-password').fill('synthetic-password-123');
+  assert.equal(await page.locator('#tc31-email').inputValue(),email);
+  assert(await page.locator('#tc31-password').evaluate(el=>el.checkValidity()&&el.value.length>=8));
+  await page.locator('#tc-v22-login-submit').click();
+  await page.waitForFunction(id=>document.getElementById('tc31-panel').dataset.authMode==='account'&&TrisoAuth.read()?.user?.id===id,email.startsWith('second')?b:a);
+ }
  async function open(){await page.evaluate(()=>TrisoAccountSettings.open());await page.waitForFunction(()=>document.getElementById('acct-settings').getAttribute('aria-busy')==='false')}
  async function tab(id){await page.locator('[data-settings-tab='+id+']').click();await page.locator('#acct-section-'+id).waitFor({state:'visible'})}
  async function done(){await page.waitForFunction(()=>document.getElementById('acct-settings').getAttribute('aria-busy')==='false')}
