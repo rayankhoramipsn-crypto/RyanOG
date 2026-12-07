@@ -200,6 +200,7 @@ try{
  await (await import('./marketplace-workflow-cases.mjs')).marketplaceCases({db,as,one,check,identities,local,api,rpc});
  await (await import('./communications-cases.mjs')).communicationsCases({db,as,one,check,identities,local,api,rpc});
  await (await import('./content-cases.mjs')).contentCases({db,as,one,check,identities,local});
+ await (await import('./marketplace-moderation-cases.mjs')).moderationCases({db,as,one,check,identities,local,api});
  await check('expired, banned and deleted identities cannot retain private permissions',async()=>{
   await db.query("update auth.sessions set not_after=now()-interval '1 second' where id=$1",[identities.other.session]);
   assert.equal(await as('other',c=>one(c,'select triso_active_user()')),false);

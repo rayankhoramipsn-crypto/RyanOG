@@ -43,9 +43,10 @@ class RecoverySafety(unittest.TestCase):
     def test_reviewed_deferred_migrations_are_not_executed(self):
         source, hashes = restore.migration_sql()
         self.assertEqual(list(hashes), restore.MIGRATIONS)
-        self.assertEqual(len(restore.DEFERRED_MIGRATIONS), 2)
+        self.assertEqual(len(restore.DEFERRED_MIGRATIONS), 3)
         self.assertNotIn('account-avatars', source)
         self.assertNotIn('CREATE FUNCTION public.market_checkout_quote', source)
+        self.assertNotIn('CREATE TABLE public.market_chat_flags', source)
 
     def test_migration_inventory_still_rejects_unknown_or_missing_files(self):
         with tempfile.TemporaryDirectory() as d:

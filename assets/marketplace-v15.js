@@ -3,7 +3,7 @@
 const API='https://cxtytbjvdlngahytfilr.supabase.co';
 const KEY='sb_publishable_AqZWjpgyZ_h6-EKwOySyGQ_0LE8bcRm';
 const $=id=>document.getElementById(id);
-const S={chatBusy:false,actionVersion:0,session:null,admin:false,items:[],photos:new Map(),signed:new Map(),category:'all',sort:'new',query:'',minPrice:null,maxPrice:null,browseOffset:0,browseMore:false,browseBusy:false,browseSequence:0,browseLegacy:false,selected:null,threads:[],active:null,lastKey:'',timer:null,rt:null,inboxChannel:null,inboxTimer:null,inboxOwner:null,inboxBusy:null,inboxInitialized:false,inboxConnected:false,readMarks:new Map(),lang:'en',dailyCount:0,pro:false,threadQuery:'',unreadOnly:false,purchaseRows:[],txidClaims:[],purchaseBusy:false,purchaseFilter:'all'};
+const S={sendBusy:false,chatBusy:false,actionVersion:0,session:null,admin:false,items:[],photos:new Map(),signed:new Map(),category:'all',sort:'new',query:'',minPrice:null,maxPrice:null,browseOffset:0,browseMore:false,browseBusy:false,browseSequence:0,browseLegacy:false,selected:null,threads:[],active:null,lastKey:'',timer:null,rt:null,inboxChannel:null,inboxTimer:null,inboxOwner:null,inboxBusy:null,inboxInitialized:false,inboxConnected:false,readMarks:new Map(),lang:'en',dailyCount:0,pro:false,threadQuery:'',unreadOnly:false,purchaseRows:[],txidClaims:[],purchaseBusy:false,purchaseFilter:'all'};
 const i18n={en:{sellerProfile:'Seller profile',editListing:'Edit listing',minPrice:'Minimum price (USD)',maxPrice:'Maximum price (USD)',previous:'Previous',next:'Next',all:'All listings',fortnite:'Fortnite',roblox:'Roblox',steam:'Steam',gear:'Gaming gear',other:'Other',browse:'Explore listings',sell:'Sell an item',messages:'Messages',rules:'Marketplace rules',noresults:'No approved listings match your search.',details:'View details',contact:'Chat with seller',login:'Sign in',logout:'Sign out'},
 fa:{sellerProfile:'پروفایل فروشنده',editListing:'ویرایش آگهی',minPrice:'حداقل قیمت (دلار)',maxPrice:'حداکثر قیمت (دلار)',previous:'قبلی',next:'بعدی',all:'تمام آگهی‌ها',fortnite:'فورتنایت',roblox:'روبلاکس',steam:'استیم',gear:'تجهیزات گیمینگ',other:'سایر',browse:'آگهی‌های مارکت‌پلیس',sell:'ثبت آگهی',messages:'پیام‌ها',rules:'قوانین بازار',noresults:'آگهی تأییدشده‌ای پیدا نشد.',details:'مشاهده جزئیات',contact:'چت با فروشنده',login:'ورود',logout:'خروج'},
 ar:{sellerProfile:'ملف البائع',editListing:'تعديل الإعلان',minPrice:'السعر الأدنى (دولار)',maxPrice:'السعر الأقصى (دولار)',previous:'السابق',next:'التالي',all:'كل الإعلانات',fortnite:'فورتنايت',roblox:'روبلوكس',steam:'ستيم',gear:'معدات الألعاب',other:'أخرى',browse:'تصفح السوق',sell:'نشر إعلان',messages:'الرسائل',rules:'قواعد السوق',noresults:'لا توجد إعلانات مطابقة.',details:'عرض التفاصيل',contact:'مراسلة البائع',login:'تسجيل الدخول',logout:'تسجيل الخروج'}};
@@ -38,6 +38,7 @@ function saveSession(session){if(session){window.TrisoAuth.write(session);syncMa
 function headers(json=true){const h={'apikey':KEY,Authorization:'Bearer '+(S.session?.access_token||KEY)};if(json)h['Content-Type']='application/json';return h}
 async function req(path,opts={}){const json=('json'in opts);const r=await fetch(API+path,{method:opts.method||'GET',headers:{...headers(json),...(opts.headers||{})},body:json?JSON.stringify(opts.json):opts.body});const data=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(data?.message||data?.error_description||data?.msg||data?.error||'Request failed ('+r.status+')'),{code:data?.code,status:r.status});return data}
 const rpc=(name,json={})=>req('/rest/v1/rpc/'+name,{method:'POST',json});
+const chatSafety=window.TrisoMarketChatSafety.create({rpc,who:()=>window.TrisoAuth.read()?.user?.id,room:()=>String(S.active),sendButton:$('chat-send')});
 async function allRows(path,size=100){const owner=S.session?.user?.id,rows=[];for(let offset=0;;offset+=size){const page=await req(path+'&limit='+size+'&offset='+offset);if(S.session?.user?.id!==owner)throw Error('Account changed');if(!Array.isArray(page))throw Error('Invalid page');rows.push(...page);if(page.length<size)return rows}}
 async function compatibleRPC(name,args,legacy,oldArgs=args){try{return await rpc(name,args)}catch(e){if(e.code!=='PGRST202')throw e;return rpc(legacy,oldArgs)}}
 
@@ -417,7 +418,7 @@ function updateUnreadBadges(total){
 function clearChatView(){
  $('chat-topic').textContent='Select a conversation';
  $('chat-sub').textContent='Your conversations stay private between the buyer, seller and authorized moderators.';
- $('chat-form').classList.add('hidden');$('chat-buy-item').hidden=true;
+ $('chat-form').classList.add('hidden');$('chat-buy-item').hidden=true;chatSafety.clear();
  empty($('bubbles'));
  $('bubbles').append(make('div','Choose a conversation to read and reply.','chat-placeholder'));
 }
@@ -529,7 +530,7 @@ async function selectThread(row){
  $('chat-sub').textContent=side+' · Listing #'+row.listing_id+' · Keep account credentials private';
  $('chat-form').classList.remove('hidden');
  chatFeedback('Loading messages…');
- await messages(true);
+ chatSafety.clear();await messages(true);await chatSafety.refresh();
  if(S.active===id&&$('chat-dialog').open){
    startPolling();
    $('chat-body').focus({preventScroll:true});
@@ -574,6 +575,7 @@ async function messages(force=false){
    const bubble=make('div',null,'bubble'+(own?' mine':''));
    bubble.append(make('span',item.body,'bubble-body'));
    bubble.append(make('small',date(item.created_at),'bubble-time'));
+   if(!own)bubble.append(chatSafety.reportButton(item));
    box.append(bubble);
   }
   if(S.hasOlder){const older=make('button','Load earlier messages','btn small');older.onclick=async()=>{older.disabled=true;try{const first=S.messageRows[0]?.id;const page=await req('/rest/v1/market_messages?select=id,sender_id,body,created_at&conversation_id=eq.'+room+'&id=lt.'+first+'&order=id.desc&limit=200');if(S.active!==room||S.session?.user?.id!==owner)return;S.hasOlder=page.length===200;const all=new Map([...page,...S.messageRows].map(m=>[String(m.id),m]));S.messageRows=[...all.values()].sort((a,b)=>Number(a.id)-Number(b.id));S.lastKey='';await messages(true)}catch(e){chatFeedback(errorText(e),true)}finally{older.disabled=false}};box.prepend(older)}
@@ -645,25 +647,29 @@ function startInbox(){
 function ownerDraftKey(room,body){const owner=S.session?.user?.id;if(!S.draftKey||S.draftKey.owner!==owner||S.draftKey.room!==room||S.draftKey.body!==body)S.draftKey={owner,room,body,key:crypto.randomUUID()};return S.draftKey.key}
 async function send(e){
  e.preventDefault();
+ if(S.sendBusy)return;
  if(!S.active||!S.session?.user){chatFeedback('Choose a conversation before sending.',true);return}
  const box=$('chat-body'),body=box.value.trim();
  if(!body)return;
  if(/(?:password|recovery code|seed phrase|access token|one.time code)/i.test(body)){
   chatFeedback('For your security, never send passwords or recovery codes in chat.',true);return;
  }
- const id=String(S.active),btn=$('chat-send');
- btn.disabled=true;btn.textContent='Sending…';chatFeedback('Sending…');
+ const id=String(S.active),btn=$('chat-send'),sender=window.TrisoAuth.read()?.user?.id;
+ S.sendBusy=true;btn.disabled=true;btn.textContent='Sending…';chatFeedback('Sending…');
  try{
+  if(!await chatSafety.refresh())return;
   const key=ownerDraftKey(id,body);
-  await compatibleRPC('market_send_message_once',{p_conversation:Number(id),p_body:body,p_key:key},'market_send_message',{p_conversation:Number(id),p_body:body});
+  const delivered=await compatibleRPC('market_send_message_once',{p_conversation:Number(id),p_body:body,p_key:key},'market_send_message',{p_conversation:Number(id),p_body:body});
+  if(sender!==window.TrisoAuth.read()?.user?.id||String(S.active)!==id)return;
+  if(!delivered)throw Error(chatSafety.blocked());
   S.draftKey=null;
   if(String(S.active)===id){box.value='';await messages(true)}
   await threads().catch(()=>{});
   chatFeedback('Sent · '+new Date().toLocaleTimeString());
  }catch(e){
   // Keep the unsent draft so the buyer/seller can retry safely.
-  chatFeedback('Message not sent. '+errorText(e),true);
- }finally{btn.disabled=false;btn.textContent='Send ↗'}
+  if(sender===window.TrisoAuth.read()?.user?.id&&String(S.active)===id)chatFeedback('Message not sent. '+errorText(e),true);
+ }finally{S.sendBusy=false;btn.disabled=!chatSafety.canSend();btn.textContent='Send ↗'}
 }
 
 async function init(){

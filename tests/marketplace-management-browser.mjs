@@ -29,6 +29,7 @@ try{
     data=Array.from({length:max-oldest+1},(_,i)=>({id:oldest+i,sender_id:'peer',body:'Message '+(oldest+i),created_at:'2026-01-01'})).reverse();
    }
   }
+  if(path.endsWith('/rpc/market_chat_status'))data={schema_version:1,enforced:true,can_send:true};
   if(path.endsWith('/rpc/market_send_message_once')){sends.push(r.postDataJSON());if(failSend){failSend=false;status=503;data={message:'Uncertain response'}}else data=221}
   if(path.endsWith('/rpc/market_mark_read_to'))data=null;
   return route.fulfill({status,headers:cors,contentType:'application/json',body:JSON.stringify(data)});

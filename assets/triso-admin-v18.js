@@ -44,6 +44,7 @@ async function loadConversations(){
  return safeCall(async()=>{
   try{
    chatList=await adminRows('market_conversations?select=id,listing_id,buyer_id,seller_id,created_at&order=created_at.desc,id.desc');
+   if(!active){const requested=new URLSearchParams(location.search).get('conversation');if(/^\d+$/.test(requested||'')&&chatList.some(c=>String(c.id)===requested))active=requested;}
    say('tc18-chat-status',chatList.length+' conversations · Authorized moderators can review buyer-seller messages.');
    renderChatList();
    if(active){

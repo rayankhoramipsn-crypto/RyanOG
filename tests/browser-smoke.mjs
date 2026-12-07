@@ -40,6 +40,7 @@ await context.route(origin+'/**', async route=>{
  }
  const path=url.pathname;
  let result=[];
+ if(path.endsWith('/rpc/market_chat_status'))return route.fulfill({status:200,headers:cors,body:JSON.stringify({schema_version:1,enforced:true,can_send:true})});
  if(path.endsWith('/rpc/market_browse_page')){assert(!('p_limit' in request.postDataJSON()));result={items:fixtureListings,has_more:false};}
  else if(path.endsWith('/rpc/market_checkout_quote'))return route.fulfill({status:404,headers:cors,body:JSON.stringify({code:'PGRST202'})});
  else if(path.endsWith('/rpc/market_browse'))result=fixtureListings;
@@ -56,7 +57,7 @@ await context.route(origin+'/**', async route=>{
  else if(path.includes('/market_listings'))result=fixtureListings.map(x=>({...x,seller_id:'00000000-0000-4000-8000-000000000087',status:'approved'}));
  // No write action is allowed by this test. The only POSTs above are
  // read-only RPCs; all other write requests receive a 403 failure.
- const safeReadRPC=['market_seller_profile','support_is_staff','notification_page','notification_read','support_history'].some(name=>path.endsWith('/rpc/'+name))||path.endsWith('/rpc/market_browse_page')||path.endsWith('/rpc/is_admin')||path.endsWith('/rpc/market_browse')||path.endsWith('/rpc/market_inbox_page');
+ const safeReadRPC=['market_chat_queue','market_chat_history','market_chat_status','market_seller_profile','support_is_staff','notification_page','notification_read','support_history'].some(name=>path.endsWith('/rpc/'+name))||path.endsWith('/rpc/market_browse_page')||path.endsWith('/rpc/is_admin')||path.endsWith('/rpc/market_browse')||path.endsWith('/rpc/market_inbox_page');
  if(!['GET','HEAD'].includes(request.method())&&!safeReadRPC){
   failed.push('unexpected network mutation blocked: '+request.method()+' '+path);
   return route.fulfill({status:403,headers:cors,body:JSON.stringify({message:'Test never performs writes'})});
