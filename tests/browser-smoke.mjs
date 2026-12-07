@@ -127,6 +127,7 @@ try{
  assert.equal(await home.locator('#tc31-forgot-view:visible').count(),0,'forgot mode should start hidden');
  // A mocked rejected sign-in must produce an unmistakable red alert.
  await home.route(origin+'/auth/v1/token?**',route=>route.fulfill({status:400,headers:cors,body:JSON.stringify({error_code:'invalid_credentials'})}));
+ await home.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
  await home.locator('#tc31-email').fill('demo@example.test');
  await home.locator('#tc31-password').fill('not-the-password');
  await home.locator('#tc-v22-login-submit').click();
@@ -136,12 +137,16 @@ try{
  await home.waitForFunction(()=>getComputedStyle(document.querySelector('#tc-v23-login-feedback')).borderTopColor==='rgb(127, 67, 79)',null,{timeout:4000});
  await home.unroute(origin+'/auth/v1/token?**');
  await home.getByRole('button',{name:'Create account'}).click();
+ // A visible form can still have scheduled autofocus. Settle it before filling other fields.
+ await home.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
  assert.equal(await home.locator('#tc31-signup-view:visible').count(),1,'signup should have own view');
  assert.equal(await home.locator('#tc31-guest:visible').count(),0,'signup should hide login');
  await home.locator('#tc31-signup-name').fill('Example User');
  await home.locator('#tc31-signup-email').fill('demo@example.test');
  await home.locator('#tc31-signup-password').fill('password123');
  await home.locator('#tc31-signup-confirm').fill('password456');
+ assert.equal(await home.locator('#tc31-signup-password').inputValue(),'password123');
+ assert.equal(await home.locator('#tc31-signup-confirm').inputValue(),'password456');
  await home.evaluate(()=>window.tc31Register()); // JS validation only; browser-native validation is tested separately
  await home.locator('#tc-v23-signup-feedback[data-state="error"]:visible').waitFor();
  assert.match(await home.locator('#tc-v23-signup-feedback').textContent(),/Passwords do not match/);
@@ -243,6 +248,7 @@ try{
    await route.fulfill({status:200,headers:cors,body:'{}'});
  });
  await callback.route(origin+'/auth/v1/logout',async route=>route.fulfill({status:204,headers:cors,body:''}));
+ await callback.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
  await callback.locator('#tc31-new-password').fill('mock-password-123');
  await callback.locator('#tc31-confirm-new-password').fill('bad-password-123');
  await callback.locator('#tc31-update-password-button').click();
