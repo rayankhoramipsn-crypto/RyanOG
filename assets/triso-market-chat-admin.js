@@ -23,12 +23,48 @@
  const refresh=label(node('button'),'Refresh flags');refresh.type='button';refresh.id='market-chat-refresh';const more=label(node('button'),'More flags');more.type='button';more.hidden=true;
  const list=node('div'),detail=node('div');list.id='market-chat-flags';detail.id='market-chat-evidence';root.append(title,filter,refresh,status,list,more,detail);
  let generation=0,actor=null,token=null,rows=[],selected=null,loading=false;
- async function rpc(name,body={}){const who=auth()?.user?.id,jwt=await window.tc42AccessToken?.()||auth()?.access_token;if(!who||!jwt)throw Error('session');const r=await fetch(api+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});const d=await r.json();if(who!==auth()?.user?.id||jwt!==auth()?.access_token)throw Error('session');if(!r.ok)throw Object.assign(Error('request'),{status:r.status});return d}
+ const diagnostics={
+  'Administrator access required.':['دسترسی مدیر لازم است.','يلزم وصول الإدارة.'],
+  'Another administrator must review this account.':['مدیر دیگری باید این حساب را بررسی کند.','يجب أن يراجع هذا الحساب مسؤول آخر.'],
+  'Administrators cannot be restricted here.':['محدودکردن مدیر در این بخش مجاز نیست.','لا يمكن تقييد المسؤولين هنا.'],
+  'Restore the marketplace ban before suspending.':['پیش از تعلیق، مسدودسازی بازار را بردارید.','استعد الوصول من حظر السوق قبل التعليق.'],
+  'Enter a reason of 5–500 characters and suspension hours of 1–720.':['دلیل ۵ تا ۵۰۰ نویسه و زمان تعلیق ۱ تا ۷۲۰ ساعت وارد کنید.','أدخل سببًا من ٥ إلى ٥٠٠ حرف وتعليقًا من ١ إلى ٧٢٠ ساعة.'],
+  'Flag unavailable. Refresh and select a current flag.':['گزارش در دسترس نیست. به‌روزرسانی و گزارش فعلی را انتخاب کنید.','البلاغ غير متاح. حدّث واختر بلاغًا حاليًا.'],
+  'Action accepted; history could not be refreshed. Refresh to confirm the current restriction.':['اقدام پذیرفته شد؛ سابقه به‌روز نشد. برای تأیید محدودیت فعلی به‌روزرسانی کنید.','قُبل الإجراء وتعذر تحديث السجل. حدّث لتأكيد القيد الحالي.'],
+  'Connection interrupted. Refresh history to check whether the action was saved before retrying.':['ارتباط قطع شد. پیش از تلاش دوباره، سابقه را برای بررسی ثبت اقدام به‌روزرسانی کنید.','انقطع الاتصال. حدّث السجل للتحقق من حفظ الإجراء قبل المحاولة مجددًا.'],
+  'Suspend marketplace temporarily':['تعلیق موقت بازار','تعليق السوق مؤقتًا']
+ };Object.assign(words,diagnostics);
+ function diagnostic(e){
+  const m=e?.serverMessage||'';let text;
+  if(e?.status===404)text='Moderation unavailable. The staging migration requires approval and installation.';
+  else if(/Another administrator/.test(m))text='Another administrator must review this account.';
+  else if(/Cannot restrict an administrator/.test(m))text='Administrators cannot be restricted here.';
+  else if(/Restore the marketplace ban/.test(m))text='Restore the marketplace ban before suspending.';
+  else if(e?.code==='P0002')text='Flag unavailable. Refresh and select a current flag.';
+  else if(/Invalid moderation|Suspension must/.test(m)||e?.code==='22023')text='Enter a reason of 5–500 characters and suspension hours of 1–720.';
+  else if(e?.status===401||e?.status===403||/Admin only/.test(m))text='Administrator access required.';
+  else if(!e?.status||e.status>=500||e.code==='invalid_response')text='Connection interrupted. Refresh history to check whether the action was saved before retrying.';
+  else text='Action failed. Refresh and retry.';
+  // Only a short safe diagnostic identifier is exposed, never SQL details/private response text.
+  const code=/^[A-Z0-9_]{3,24}$/.test(e?.code||'')?e.code:'';
+  return t(text)+(code?' ['+code+']':'');
+ }
+ async function rpc(name,body={}){
+  const who=auth()?.user?.id,jwt=await window.tc42AccessToken?.()||auth()?.access_token;
+  if(!who||!jwt||who!==auth()?.user?.id||jwt!==auth()?.access_token)throw Object.assign(Error('session'),{status:401});
+  const r=await fetch(api+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  const raw=await r.text();let d=null;
+  if(raw.trim()){try{d=JSON.parse(raw)}catch{throw Object.assign(Error('response'),{status:r.status,code:'invalid_response'})}}
+  if(who!==auth()?.user?.id||jwt!==auth()?.access_token)throw Object.assign(Error('session'),{status:401});
+  if(!r.ok)throw Object.assign(Error('request'),{status:r.status,code:d?.code,serverMessage:typeof d?.message==='string'?d.message:''});
+  if(d===null&&name!=='market_chat_moderate')throw Object.assign(Error('response'),{status:r.status,code:'invalid_response'});
+  return d;
+ }
  function clear(){generation++;actor=auth()?.user?.id;token=auth()?.access_token;rows=[];selected=null;list.replaceChildren();detail.replaceChildren();status.textContent='';root.hidden=true;loading=false}
  function renderList(){list.replaceChildren();if(!rows.length)list.append(node('p','No flagged conversations.'));for(const f of rows){const b=node('button');b.type='button';b.textContent='#'+f.id+' · '+f.subject_id+' · '+f.reason;b.onclick=()=>open(f);list.append(b)}}
  async function load(append=false){if(loading)return;loading=true;refresh.disabled=true;more.disabled=true;const stamp=generation;
-  try{const data=await rpc('market_chat_queue',{p_state:filter.value,p_before:append?rows.at(-1)?.id||null:null});if(stamp!==generation)return;if(!Array.isArray(data))throw Error();rows=append?[...rows,...data]:data;more.hidden=data.length<50;status.textContent='';renderList()}
-  catch(e){if(stamp===generation){rows=[];selected=null;list.replaceChildren();detail.replaceChildren();more.hidden=true;status.textContent=t(e.status===404?'Moderation unavailable. The staging migration requires approval and installation.':'Moderation unavailable. Check your administrator session and refresh.')}}
+  try{const data=await rpc('market_chat_queue',{p_state:filter.value,p_before:append?rows.at(-1)?.id||null:null});if(stamp!==generation)return;if(!Array.isArray(data))throw Error();rows=append?[...rows,...data]:data;more.hidden=data.length<50;status.textContent='';renderList();return true}
+  catch(e){if(stamp===generation){rows=[];selected=null;list.replaceChildren();detail.replaceChildren();more.hidden=true;status.textContent=diagnostic(e);return false}}
   finally{if(stamp===generation){loading=false;refresh.disabled=false;more.disabled=false}}
  }
  async function open(flag){const stamp=generation;selected=flag;detail.replaceChildren();const h=node('h3','Private evidence'),dl=node('dl');
@@ -36,15 +72,15 @@
   try{const history=await rpc('market_chat_history',{p_user:flag.subject_id});if(stamp!==generation||selected!==flag)return;
    detail.append(node('h3','Moderation history'),node('p',t('Current restriction')+': '+(history.restriction?history.restriction.state+' '+(history.restriction.until_at||''):t('None'))));
    if(!history.actions?.length)detail.append(node('p','No previous actions.'));for(const a of history.actions||[]){const p=node('p');p.textContent=a.created_at+' · '+a.action+' · '+a.reason+' · '+a.actor_id;detail.append(p)}
-   const form=node('form'),action=node('select');action.id='market-chat-action';action.setAttribute('aria-label',t('Apply reviewed action'));['warn','suspend','ban','restore','dismiss','reopen'].forEach((v,i)=>action.add(new Option(t(['Warn','Suspend messaging','Ban marketplace account','Restore marketplace access','Dismiss flag','Reopen flag'][i]),v)));
+   const form=node('form'),action=node('select');action.id='market-chat-action';action.setAttribute('aria-label',t('Apply reviewed action'));['warn','suspend','ban','restore','dismiss','reopen'].forEach((v,i)=>action.add(new Option(t(['Warn','Suspend marketplace temporarily','Ban marketplace account','Restore marketplace access','Dismiss flag','Reopen flag'][i]),v)));
    const why=node('textarea');why.id='market-chat-action-reason';why.required=true;why.minLength=5;why.maxLength=500;const whyLabel=node('label','Reason (5–500 characters)');whyLabel.htmlFor=why.id;
    const hours=node('input');hours.type='number';hours.id='market-chat-hours';hours.min=1;hours.max=720;hours.value='24';const hoursLabel=node('label','Suspension hours (1–720)');hoursLabel.htmlFor=hours.id;
-   const submit=node('button','Apply reviewed action');submit.type='submit';const hint=node('p','Marketplace ban only: existing order history, Auth and Support are preserved. No automatic bans.');form.append(action,whyLabel,why,hoursLabel,hours,hint,submit);detail.append(form);
+   const submit=node('button','Apply reviewed action');submit.type='submit';const hint=node('p','Marketplace ban only: existing order history, Auth and Support are preserved. No automatic bans.');form.append(action,whyLabel,why,hoursLabel,hours,hint,submit);detail.append(form);const hoursState=()=>{hours.disabled=action.value!=='suspend';hours.required=action.value==='suspend';hoursLabel.hidden=hours.hidden=action.value!=='suspend'};action.onchange=hoursState;hoursState();
    form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity()||submit.disabled)return;if(action.value==='ban'&&!confirm(t('Confirm marketplace ban after reviewing the evidence?')))return;submit.disabled=true;
-    try{await rpc('market_chat_moderate',{p_flag:flag.id,p_action:action.value,p_reason:why.value.trim(),p_hours:Number(hours.value)});if(stamp!==generation||selected!==flag)return;status.textContent=t('Saved. History retained.');await open(flag);await load()}
-    catch{if(stamp===generation)status.textContent=t('Action failed. Refresh and retry.')}finally{submit.disabled=false}
-   };
-  }catch{if(stamp===generation&&selected===flag)detail.replaceChildren(node('p','Action failed. Refresh and retry.'))}
+    try{await rpc('market_chat_moderate',{p_flag:flag.id,p_action:action.value,p_reason:why.value.trim(),p_hours:Number(hours.value)});if(stamp!==generation||selected!==flag)return;const verified=await open(flag),refreshed=await load();if(stamp===generation)status.textContent=t(verified&&refreshed?'Saved. History retained.':'Action accepted; history could not be refreshed. Refresh to confirm the current restriction.')}
+    catch(e){if(stamp===generation)status.textContent=diagnostic(e)}finally{submit.disabled=false}
+   };return true;
+  }catch(e){if(stamp===generation&&selected===flag)detail.replaceChildren(node('p',diagnostic(e)));return false}
  }
  async function check(){clear();const stamp=generation;if(!actor)return;try{if(await rpc('is_admin')!==true||stamp!==generation)return;root.hidden=false;await load()}catch{}}
  filter.onchange=()=>{detail.replaceChildren();selected=null;load()};refresh.onclick=()=>load();more.onclick=()=>load(true);

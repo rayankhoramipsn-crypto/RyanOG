@@ -88,4 +88,5 @@ export async function moderationCases({db,as,one,check,identities,local,api}){
   await assert.rejects(rpc('market_chat_queue',{p_state:'open'},'support'),/Admin only/);
   await assert.rejects(api('/rest/v1/market_chat_flags'),/permission denied/);
  });
+ await (await import('./marketplace-restriction-cases.mjs')).restrictionCases({db,as,one,check,identities,local,api,room,listing,flag,buyer,seller});
 }

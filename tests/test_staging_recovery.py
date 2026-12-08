@@ -43,7 +43,7 @@ class RecoverySafety(unittest.TestCase):
     def test_reviewed_deferred_migrations_are_not_executed(self):
         source, hashes = restore.migration_sql()
         self.assertEqual(list(hashes), restore.MIGRATIONS)
-        self.assertEqual(len(restore.DEFERRED_MIGRATIONS), 3)
+        self.assertEqual(len(restore.DEFERRED_MIGRATIONS), 4)
         self.assertNotIn('account-avatars', source)
         self.assertNotIn('CREATE FUNCTION public.market_checkout_quote', source)
         self.assertNotIn('CREATE TABLE public.market_chat_flags', source)

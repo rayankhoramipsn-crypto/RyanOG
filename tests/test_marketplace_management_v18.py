@@ -59,7 +59,7 @@ class MarketplaceV18(unittest.TestCase):
                 "tc18-order-list","tc18-orders-refresh"):
      self.assertEqual(parser.ids.get(id_),1,id_)
     self.assertRegex(html,r"triso-admin-v18[.]js[?]v=\d+")
-    self.assertIn("triso-market-chat-admin.js?v=1",html)
+    self.assertIn("triso-market-chat-admin.js?v=2",html)
     self.assertIn("window.tc18RemoveListing",html)
  def test_migration_enforces_roles_and_no_fake_escrow(self):
   sql=(ROOT/"docs/marketplace-v18-moderation-order-requests.sql").read_text(encoding="utf-8")

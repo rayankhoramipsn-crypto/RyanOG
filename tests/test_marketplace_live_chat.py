@@ -32,7 +32,7 @@ class LiveChatV17(unittest.TestCase):
                 import re
                 revision = "35" if path == "marketplace.html" else "18"
                 self.assertRegex(source, r"marketplace-v15[.]js[?]v=\d+")
-                self.assertIn("marketplace-chat-safety.js?v=1", source)
+                self.assertIn("marketplace-chat-safety.js?v=2", source)
                 self.assertIn("marketplace-v15.css?v="+revision, source)
                 self.assertIn('type="submit">Send',source)
 

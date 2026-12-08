@@ -1,5 +1,38 @@
 # Marketplace conversation enforcement — 2026-12-07
 
+## Corrective review — 2026-12-08 (Asia/Tehran)
+
+**Current hosted facts:** read-only inspection of TRISO TEST confirms the original chat moderation tables/functions/triggers are present. Its migration-history row is absent; the earlier unapplied statements below are historical. Do not reapply the original CREATE script or repair migration history to force a rollout. No hosted migration, user restriction or business record was modified in this task.
+
+**Confirmed root causes:**
+
+- `market_chat_moderate` returns `void`. Sanitized staging logs show successful 200/204 responses, while the admin client unconditionally used `response.json()`. An empty successful response threw a parse error and displayed a false failure, skipping history refresh. Old browser mocks returned JSON `null`, masking the real HTTP contract. The failure was reproduced with an empty response before fixing it.
+- `market_chat_violation` recognized a narrow phrase/channel list. Read-only synthetic probes returned NULL for explicit English wallet/outside-platform requests and Persian outside-site transactions. Negated warnings such as “Please do not send payments on Telegram” were falsely flagged. Escaping was checked and is **not** the cause.
+- Suspension was chat-only: `market_account_guard` tested `state='banned'`, and some RPC retry fast paths returned before table triggers ran. Seller media/public profiles and private Storage writes lacked the marketplace restriction gate. Existing clients did not periodically refresh restriction capability, so a restored user could retain a disabled Send control until reopening/signing in.
+
+**Proposed migration:** `supabase/migrations/20261208110000_marketplace_restrictions_correction.sql` — REVIEW ONLY, NOT APPLIED. It requires the existing original six migrations plus original chat moderation objects; it is independent of the pending avatar and review-quote migrations. It replaces canonical RPC definitions without changing signatures, grants, pricing or payment rules. Applied historical migration files are unchanged.
+
+The correction:
+
+- Normalizes Unicode, Persian/Arabic letter variants, diacritics and formatting characters; preserves clause boundaries; matches explicit requests and avoids broad substring matches. The corpus currently contains 35 prohibited examples and 38 allowed warnings/questions. Text detection only blocks/flags delivery; it never creates a suspension or permanent ban. Heuristics cannot guarantee interpretation of all ambiguous/obfuscated language.
+- Uses ordered transaction locks and fresh backend checks for both participants. Temporary suspension and permanent bans deny new marketplace listings/edits, conversations/messages, purchase requests, new canonical marketplace orders, seller public-profile/media changes and market-gallery writes. Checks precede retry fast paths and also cover granted direct table operations. Additional Storage policies are restrictive; existing ownership, session and MIME rules remain.
+- Keeps existing order reads, canonical order lookup, cancellation/dispute/fulfillment workflows, safe listing withdrawal, request cancellation, Auth and Support available. No existing product/order/chat/evidence row is rewritten. Staff review/restore is explicit and audited; automatic detection cannot permanently ban anyone.
+- Adds authenticated own-account status only; private evidence/helper functions remain inaccessible to ordinary users and support-only staff. Status expiry is evaluated per statement; restore works with the same JWT/session.
+
+**Frontend correction:** accepts empty 200/204 acknowledgements only for the void moderation RPC, validates JSON for read RPCs, displays safe error codes and specific role/validation/self-review/unknown-outcome diagnostics without SQL details, and distinguishes “action accepted, refresh unavailable” from a failed action. Hours are required only for temporary suspension. The marketplace polls own restriction and open-conversation status every 3.5 seconds, refreshes on focus/visibility, fails closed on chat status failure and clears old-account data. Existing v1 chat-only capability is labeled honestly; v1/v2 compatibility permits frontend-first staging rollout without falsely claiming marketplace-wide enforcement.
+
+**Verification scope:** isolated PostgreSQL tests apply the original chain and correction, test rollback/history preservation, EN/FA/AR positives/false positives, seller and buyer restrictions, cached request/new-order bypasses, direct media/profile/Storage operations, RLS-filtered zero-row DELETE denial, expiry, manual permanent ban/restore, concurrent restrictions and preserved support/order workflows. Native CI also runs actual local Supabase JWT/REST and binary Storage denial. Controlled browser tests cover empty HTTP acknowledgements, canonical history refresh, diagnostic codes, same-session remote suspend/restore, network failure, privacy and rendered EN/FA/AR layouts. These are isolated tests, not hosted acceptance of the corrective migration. Exact current test/CI results are recorded in the task delivery.
+
+**Approval boundary / ordered rollout:**
+
+1. Review the correction and explicitly approve it for **TRISO TEST (`cxtytbjvdlngahytfilr`) only**. Existing original chat objects are prerequisites; do not re-run their CREATE script, use a blind push, repair history, apply other deferred migrations or target production.
+2. Publish the compatible corrected frontend to private staging, then apply this one approved corrective migration transactionally. Frontend-first fixes empty-response diagnostics and supports both capability versions; it does not claim that backend-wide restrictions exist before installation.
+3. Verify object/grant/policy prerequisites and unchanged historical counts. With dedicated staging accounts, test normal chat, synthetic prohibited requests, Suspend, direct RPC denial, existing Order Center/Support, expiration, Ban and Restore using the same sessions. Verify new media uploads are denied during restriction and resume after Restore. Never send real payments or private credentials.
+
+No new migration was executed, no frontend/Edge deployment was performed in this task, production was not accessed and providers remain disabled. Hosted acceptance remains pending the approved migration and frontend rollout.
+
+## Earlier implementation record — 2026-12-07
+
 Staging only, PR #37 based on PR #36. No hosted migration or Edge Function deployment is authorized by this task.
 
 ## Confirmed checkout diagnosis

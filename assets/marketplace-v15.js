@@ -36,9 +36,15 @@ function dialog(id){const d=$(id);if(!d.open)d.showModal()}
 function close(id){if($(id).open)$(id).close()}
 function saveSession(session){if(session){window.TrisoAuth.write(session);syncMarketplaceSession();S.session=window.TrisoAuth.read()||session;}else{window.TrisoAuth.clear();syncMarketplaceSession();S.session=null}}
 function headers(json=true){const h={'apikey':KEY,Authorization:'Bearer '+(S.session?.access_token||KEY)};if(json)h['Content-Type']='application/json';return h}
-async function req(path,opts={}){const json=('json'in opts);const r=await fetch(API+path,{method:opts.method||'GET',headers:{...headers(json),...(opts.headers||{})},body:json?JSON.stringify(opts.json):opts.body});const data=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(data?.message||data?.error_description||data?.msg||data?.error||'Request failed ('+r.status+')'),{code:data?.code,status:r.status});return data}
-const rpc=(name,json={})=>req('/rest/v1/rpc/'+name,{method:'POST',json});
-const chatSafety=window.TrisoMarketChatSafety.create({rpc,who:()=>window.TrisoAuth.read()?.user?.id,room:()=>String(S.active),sendButton:$('chat-send')});
+async function req(path,opts={}){const json=('json'in opts);const r=await fetch(API+path,{method:opts.method||'GET',headers:{...headers(json),...(opts.headers||{})},body:json?JSON.stringify(opts.json):opts.body,signal:opts.signal});const data=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(data?.message||data?.error_description||data?.msg||data?.error||'Request failed ('+r.status+')'),{code:data?.code,status:r.status});return data}
+const rpc=(name,json={},signal)=>req('/rest/v1/rpc/'+name,{method:'POST',json,signal});
+async function marketSafetyRPC(name,json={},signal){
+ const current=window.TrisoAuth.read();if(!current?.user?.id||!current.access_token)throw Error('Sign in required');
+ const data=await req('/rest/v1/rpc/'+name,{method:'POST',json,signal,headers:{Authorization:'Bearer '+current.access_token}});
+ const fresh=window.TrisoAuth.read();if(current.user.id!==fresh?.user?.id||current.access_token!==fresh?.access_token)throw Error('Account changed');
+ return data;
+}
+const chatSafety=window.TrisoMarketChatSafety.create({rpc:marketSafetyRPC,who:()=>window.TrisoAuth.read()?.user?.id,room:()=>String(S.active),sendButton:$('chat-send')});
 async function allRows(path,size=100){const owner=S.session?.user?.id,rows=[];for(let offset=0;;offset+=size){const page=await req(path+'&limit='+size+'&offset='+offset);if(S.session?.user?.id!==owner)throw Error('Account changed');if(!Array.isArray(page))throw Error('Invalid page');rows.push(...page);if(page.length<size)return rows}}
 async function compatibleRPC(name,args,legacy,oldArgs=args){try{return await rpc(name,args)}catch(e){if(e.code!=='PGRST202')throw e;return rpc(legacy,oldArgs)}}
 
@@ -594,7 +600,7 @@ function startPolling(){
  // Live events are push-based; polling is an automatic fallback if a socket
  // connection is blocked by the browser or network.
  S.timer=setInterval(()=>{
-  if(!document.hidden&&$('chat-dialog').open&&S.active)messages();
+  if(!document.hidden&&$('chat-dialog').open&&S.active){messages();chatSafety.refresh({quiet:true})}
  },3500);
 }
 function stopInbox(){

@@ -28,6 +28,7 @@ DEFERRED_MIGRATIONS = [
     '20261123163305_account_avatars.sql',
     '20261123195010_marketplace_checkout_quote.sql',
     '20261207110000_marketplace_chat_moderation.sql',
+    '20261208110000_marketplace_restrictions_correction.sql',
 ]
 FINGERPRINTS = {
     'columns': (184, '03a28dc752050159989ca67326de9053'),
