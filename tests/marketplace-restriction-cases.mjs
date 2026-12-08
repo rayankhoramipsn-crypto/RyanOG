@@ -29,12 +29,15 @@ export async function restrictionCases({db,as,one,check,identities,local,api,roo
  const media=await as('seller',c=>one(c,'insert into market_listing_media(listing_id,seller_id,object_path,sort_order) values($1,$2,$3,0) returning id',[own,seller,path]));
  const second=await one(db,"insert into market_listings(seller_id,title,platform,description,price,status) values($1,'Unbridged fixture','Gaming Gear','Synthetic unbridged request description',10,'approved') returning id",[seller]);
  const unbridged=await as('buyer',c=>one(c,"select market_request_purchase($1,'CONTACT_SUPPORT',null)",[second]));
+ const cachedKey=crypto.randomUUID(),cachedBody='Cached corrected guard fixture';
+ const cachedMessage=await as('seller',c=>one(c,'select market_send_message_once($1,$2,$3)',[room,cachedBody,cachedKey]));
  const mutations=[
   ["select market_submit('A new listing','Gaming Gear','A new synthetic listing description',10,null)",[]],
   ["select market_edit_listing($1,'Changed listing','Gaming Gear','Changed synthetic listing description',10)",[own]],
   ['select market_start_chat($1)',[listing]],
   ["select market_send_message($1,'A normal message')",[room]],
   ["select market_send_message_once($1,'A normal message',$2)",[room,crypto.randomUUID()]],
+  ['select market_send_message_once($1,$2,$3)',[room,cachedBody,cachedKey]],
   ["insert into market_listing_media(listing_id,seller_id,object_path,sort_order) values($1,$2,$3,0)",[own,seller,path]],
   ['delete from market_listing_media where id=$1',[media]],
   ["delete from storage.objects where bucket_id='market-gallery' and name=$1",[path]],
@@ -66,7 +69,7 @@ export async function restrictionCases({db,as,one,check,identities,local,api,roo
   assert.equal(await as('support',c=>one(c,'select support_is_staff()')),true);
  });
  await check('restoration works in the same sessions and expired suspensions unblock without logout',async()=>{
-  await moderate('restore');assert.equal((await status('seller')).state,'active');assert(await as('seller',c=>one(c,"select market_send_message($1,'Restored without logout')",[room])));
+  await moderate('restore');assert.equal((await status('seller')).state,'active');const messageCount=await one(db,'select count(*)::int from market_messages');assert.equal(await as('seller',c=>one(c,'select market_send_message_once($1,$2,$3)',[room,cachedBody,cachedKey])),cachedMessage);assert.equal(await one(db,'select count(*)::int from market_messages'),messageCount);assert(await as('seller',c=>one(c,"select market_send_message($1,'Restored without logout')",[room])));
   await moderate('suspend',1);await db.query("update market_chat_restrictions set until_at=statement_timestamp()-interval '1 second' where user_id=$1",[seller]);assert.equal((await status('seller')).marketplace_allowed,true);
   assert(await as('seller',c=>one(c,"select market_send_message($1,'Expired suspension without logout')",[room])));
  });
