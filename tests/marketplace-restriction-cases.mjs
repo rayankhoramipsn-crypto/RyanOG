@@ -44,7 +44,7 @@ export async function restrictionCases({db,as,one,check,identities,local,api,roo
  await check('temporary suspension applies marketplace-wide immediately, across RPCs and granted direct operations',async()=>{
   await moderate('suspend');assert.equal((await status('seller')).state,'suspended');assert.equal((await status('seller')).marketplace_allowed,false);
   for(const [query,args]of mutations){
-   if(query.startsWith('delete')){const table=query.match(/^delete from ([a-z_.]+)/)[1],before=await one(db,'select count(*)::int from '+table);try{const result=await as('seller',c=>c.query(query,args));assert.equal(result.rowCount,0,'RLS-filtered DELETE must remove no rows')}catch(e){assert.match(e.message,/Marketplace participation restricted/)}assert.equal(await one(db,'select count(*)::int from '+table),before)}
+   if(query.startsWith('delete')){const table=query.match(/^delete from ([a-z_.]+)/)[1],before=await one(db,'select count(*)::int from '+table);try{const result=await as('seller',c=>c.query(query,args));assert.equal(result.rowCount,0,'RLS-filtered DELETE must remove no rows')}catch(e){const expected=local&&table==='storage.objects'?/Marketplace participation restricted|^Direct deletion from storage tables is not allowed[.] Use the Storage API instead[.]$/:/Marketplace participation restricted/;assert.match(e.message,expected)}assert.equal(await one(db,'select count(*)::int from '+table),before)}
    else await assert.rejects(as('seller',c=>c.query(query,args)),/Marketplace participation restricted/,query);
   }
   // An active buyer cannot open a new trade/request with a restricted seller, including retry paths.
@@ -101,13 +101,21 @@ export async function restrictionCases({db,as,one,check,identities,local,api,roo
   const rpc=(name,body,who='seller')=>api('/rest/v1/rpc/'+name,{name:who,body});
   await db.query("NOTIFY pgrst, 'reload schema'");
   for(let n=0;;n++){try{assert.equal((await rpc('market_account_status',{})).enforced,true);break}catch(e){if(e.status!==404||n>=10)throw e;await new Promise(r=>setTimeout(r,100))}}
+  const uploadPath=seller+'/'+own+'/'+crypto.randomUUID()+'.png',protectedPath=seller+'/'+own+'/'+crypto.randomUUID()+'.png',bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6neQAAAAASUVORK5CYII=','base64');
+  const headers={apikey:local.ANON_KEY,Authorization:'Bearer '+identities.seller.token};
+  const upload=(path=uploadPath)=>fetch(local.API_URL+'/storage/v1/object/market-gallery/'+path,{method:'POST',headers:{...headers,'Content-Type':'image/png'},body:bytes});
+  if(process.env.TRISO_STORAGE_TESTS==='1'){const created=await upload(protectedPath);assert(created.ok,'active same-token upload precondition: HTTP '+created.status);await api('/rest/v1/market_listing_media',{name:'seller',body:{listing_id:own,seller_id:seller,object_path:protectedPath,sort_order:1}})}
   await rpc('market_chat_moderate',{p_flag:flag,p_action:'suspend',p_reason:'Native REST acceptance',p_hours:24},'admin');
   assert.equal((await rpc('market_account_status',{})).marketplace_allowed,false);
   await assert.rejects(rpc('market_send_message',{p_conversation:room,p_body:'Native denied message'}),/restricted/);
   await assert.rejects(api('/rest/v1/market_listing_media',{name:'seller',body:{listing_id:own,seller_id:seller,object_path:path,sort_order:0}}),/restricted/);
-  const uploadPath=seller+'/'+own+'/'+crypto.randomUUID()+'.png',bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6neQAAAAASUVORK5CYII=','base64');
-  const upload=()=>fetch(local.API_URL+'/storage/v1/object/market-gallery/'+uploadPath,{method:'POST',headers:{apikey:local.ANON_KEY,Authorization:'Bearer '+identities.seller.token,'Content-Type':'image/png'},body:bytes});
-  if(process.env.TRISO_STORAGE_TESTS==='1'){const denied=await upload();assert(!denied.ok,'real binary upload must be denied');const error=await denied.json();assert.match(JSON.stringify(error),/restricted|row.level.security|Unauthorized/i)}
+  if(process.env.TRISO_STORAGE_TESTS==='1'){
+   const denied=await upload();assert(!denied.ok,'real binary upload must be denied');assert.match(JSON.stringify(await denied.json()),/restricted|row.level.security|Unauthorized/i);
+   const removed=await fetch(local.API_URL+'/storage/v1/object/market-gallery',{method:'DELETE',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({prefixes:[protectedPath]})});
+   if(removed.ok)assert.deepEqual(await removed.json(),[],'RLS-filtered API delete removes nothing');else assert.match(JSON.stringify(await removed.json()),/restricted|row.level.security|Unauthorized/i);
+   assert.equal(await one(db,"select count(*)::int from storage.objects where bucket_id='market-gallery' and name=$1",[protectedPath]),1);
+   const retained=await fetch(local.API_URL+'/storage/v1/object/authenticated/market-gallery/'+protectedPath,{headers});assert(retained.ok,'restricted users retain private historical image reads');assert.deepEqual(Buffer.from(await retained.arrayBuffer()),bytes);
+  }
   await rpc('market_chat_moderate',{p_flag:flag,p_action:'restore',p_reason:'Native REST acceptance',p_hours:24},'admin');assert.equal((await rpc('market_account_status',{})).marketplace_allowed,true);
   assert(await rpc('market_send_message',{p_conversation:room,p_body:'Native restored message'}));
   if(process.env.TRISO_STORAGE_TESTS==='1'){const restored=await upload();assert(restored.ok,'same-token binary upload must resume after restore: HTTP '+restored.status)}
