@@ -18,7 +18,7 @@ class MarketplaceV18(unittest.TestCase):
      self.assertIn("function renderAccountMode",code)
      self.assertIn("window.TrisoAuth?.read()?.user",code)
     else:
-     self.assertIn("returningMember?'store-screen':'lang-screen'",code)
+     self.assertIn("window.TrisoLanguage.has()",code)
      self.assertIn("tc37ShowWelcome",code)
      self.assertIn("auth.refresh_token",code)
  def test_purchase_request_only_and_owner_removal(self):
@@ -26,11 +26,15 @@ class MarketplaceV18(unittest.TestCase):
    with self.subTest(path=path):
     page=(ROOT/path).read_text(encoding="utf-8")
     tags=Tags();tags.feed(page)
-    for id_ in ("purchase-method","request-purchase","purchase-status",
+    for id_ in ("request-purchase","purchase-status",
                 "purchase-requests","purchase-requests-wrap","refresh-purchases"):
      self.assertEqual(tags.ids.get(id_),1,id_)
-    for t in ("payments to sellers directly are not permitted",
-              "administrator oversight","not currently accept","No payment",
+    self.assertNotIn('id="purchase-method"',page)
+    checkout=(ROOT/"marketplace-checkout.html").read_text(encoding="utf-8")
+    self.assertIn('id="checkout-pay" disabled',checkout)
+    self.assertIn('name="method" value="crypto"',checkout)
+    for t in ("sellers must not request direct payment",
+              "administrator review","not currently accept","No live payments",
               "4%"):
      self.assertIn(t.lower(),page.lower())
   js=(ROOT/"assets/marketplace-v15.js").read_text(encoding="utf-8")
@@ -54,8 +58,8 @@ class MarketplaceV18(unittest.TestCase):
     for id_ in ("tc18-chat-list","tc18-chat-messages","tc18-chat-refresh",
                 "tc18-order-list","tc18-orders-refresh"):
      self.assertEqual(parser.ids.get(id_),1,id_)
-    revision="35" if path=="admin/index.html" else "18"
-    self.assertIn("triso-admin-v18.js?v="+revision,html)
+    self.assertRegex(html,r"triso-admin-v18[.]js[?]v=\d+")
+    self.assertIn("triso-market-chat-admin.js?v=2",html)
     self.assertIn("window.tc18RemoveListing",html)
  def test_migration_enforces_roles_and_no_fake_escrow(self):
   sql=(ROOT/"docs/marketplace-v18-moderation-order-requests.sql").read_text(encoding="utf-8")

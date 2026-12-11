@@ -1,5 +1,14 @@
 """V34 notification/accessibility and non-payment regression checks. No database writes."""
 import pathlib, unittest
+from html.parser import HTMLParser
+from urllib.parse import urlsplit, parse_qs
+
+class Scripts(HTMLParser):
+ def __init__(self):super().__init__();self.sources=[];self.styles=[]
+ def handle_starttag(self,tag,attrs):
+  if tag=="link" and dict(attrs).get("rel")=="stylesheet":self.styles.append(dict(attrs).get("href",""))
+  if tag=="script" and dict(attrs).get("src"):self.sources.append(dict(attrs)["src"])
+
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 class V34Tests(unittest.TestCase):
  def test_notification_private_schema(self):
@@ -16,10 +25,21 @@ class V34Tests(unittest.TestCase):
   for term in ('market_notifications?select=','Notification.requestPermission()',
    "'Notification' in window","window.isSecureContext","tc34_seen_", "No personal message contents"):
    self.assertIn(term,j)
-  for page in ('index.html','marketplace.html','admin/index.html'):
+  for page in ('index.html','marketplace.html','admin/index.html','preview/index.html'):
    text=(ROOT/page).read_text()
-   self.assertIn('triso-notifications-v34.js?v=35',text)
-   self.assertIn('triso-notifications-v34.css?v=34',text)
+   parser=Scripts();parser.feed(text)
+   scripts=[urlsplit(src) for src in parser.sources if urlsplit(src).path.endswith('/triso-notifications-v34.js')]
+   self.assertEqual(len(scripts),1,page)
+   source=scripts[0]
+   self.assertTrue(((ROOT/page).parent/source.path).is_file(),page)
+   versions=parse_qs(source.query).get('v',[])
+   self.assertEqual(len(versions),1,page)
+   self.assertTrue(versions[0].isdigit(),page)
+   self.assertGreaterEqual(int(versions[0]),38,page) # Current permission/session implementation; allow future cache bumps.
+   styles=[urlsplit(src) for src in parser.styles if urlsplit(src).path.endswith('/triso-notifications-v34.css')]
+   self.assertEqual(len(styles),1,page)
+   self.assertTrue(((ROOT/page).parent/styles[0].path).is_file(),page)
+   self.assertGreaterEqual(int(parse_qs(styles[0].query)['v'][0]),38,page)
  def test_fixed_search_and_image(self):
   store=(ROOT/'index.html').read_text()
   market=(ROOT/'marketplace.html').read_text()

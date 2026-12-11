@@ -39,7 +39,7 @@ export function validateInvoice(i, network, now = Date.now()) {
 // authenticateWebhook(request) -> {order_id,event_id,evidence}; cancelInvoice(id).
 export function configuredProvider() {
   return {
-    name: 'unconfigured', enabled: false,
+    name: 'unconfigured', enabled: false, networks: [],
     async createInvoice() { throw new PaymentError('payment_provider_not_configured',503); },
     async verify() { throw new PaymentError('payment_provider_not_configured',503); },
     async authenticateWebhook() { throw new PaymentError('payment_provider_not_configured',503); },

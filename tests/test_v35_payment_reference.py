@@ -1,6 +1,7 @@
 """V35: prevent duplicate transaction references without claiming crypto verification."""
 from pathlib import Path
 import unittest
+import re
 ROOT=Path(__file__).resolve().parents[1]
 class PaymentReferenceSafety(unittest.TestCase):
  def test_server_side_txid_guards(self):
@@ -26,6 +27,9 @@ class PaymentReferenceSafety(unittest.TestCase):
    html=(ROOT/page).read_text()
    self.assertIn('readonly onfocus="this.readOnly=false"',html)
   script=(ROOT/'assets/triso-notifications-v34.js').read_text()
-  self.assertIn('TrisoNotifications={readEmailOptin,saveEmailOptin,enableDeviceAlerts}',script)
+  exported=re.search(r'window\.TrisoNotifications\s*=\s*\{(.*?)\};',script,re.S)
+  self.assertIsNotNone(exported)
+  for name in ('readEmailOptin','saveEmailOptin','enableDeviceAlerts','readPreferences','savePreferences'):
+   self.assertRegex(exported.group(1),r'(?:^|,)\s*'+name+r'\s*(?=,|:|$)')
   self.assertIn("root.hidden=false;owner=null",script)
 if __name__=='__main__': unittest.main()
