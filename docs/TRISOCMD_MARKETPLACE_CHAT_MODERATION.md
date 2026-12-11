@@ -1,5 +1,26 @@
 # Marketplace conversation enforcement — 2026-12-07
 
+## Hosted corrective rollout — 2026-12-11 (Asia/Tehran)
+
+Owner explicitly approved this rollout. Only TRISO TEST `cxtytbjvdlngahytfilr` was accessed; production was not accessed. The sections below record earlier preparation and do not describe the current deployment state.
+
+- Approved application source: PR #37 `6f967c2ba25556fd31c8166aeb10a5fe510b9ae2`, preserving PR #36 dependency. Existing four green CI workflows were reused.
+- Target confirmed by the project API: **TRISO TEST**, ACTIVE_HEALTHY, PostgreSQL 17.11. Fresh checks matched all 30 reviewed prerequisite/order/support function bodies, ACLs, required columns, policies and original triggers. No naming collisions. Recovery remains stop-on-error/transaction rollback before commit and a reviewed forward correction after commit; no automatic downgrade, history repair or hosted restore.
+- Applied exactly `20261208110000_marketplace_restrictions_correction.sql`, recorded as **`20261211163625 marketplace_restrictions_correction`**. Stored query SHA-256 `f61f11db9146948fc7bdd700d50772b5cdc830b2dc6f4b302cce30aa10a469d8` equals the approved payload. No other migration or Edge Function was applied/deployed.
+- Original moderation is already recorded as `20261208135406 marketplace_chat_moderation`, with stored SQL matching the original repository file. It was not replayed or repaired. Earlier missing-history statements are superseded.
+- Immediate before/after aggregate row fingerprints matched across **all 39 public tables**, `storage.objects` and selected non-secret Auth identity metadata: **41/41 unchanged**. No existing record was rewritten by this migration. This is preservation evidence, not an end-to-end functionality claim.
+- All **19** deployed function bodies/search paths matched the reviewed correction, private helpers remained uncallable by ordinary client roles, all **three** new enforcement triggers were enabled, all **three** new Storage policies were RESTRICTIVE, and evidence tables had **zero** direct client/worker grants. The current critical-security check completed with no critical findings; this is not a claim that every advisory severity is clean.
+- Hosted pure classifier checks passed **77/77**: 35 prohibited EN/FA/AR examples, 38 allowed/false-positive examples, two wallet cases, a full TXID boundary and redacted-credential detection. These actual SQL calls did not deliver messages, create flags or restrict any account. They are not substitutes for authenticated chat acceptance.
+- Private frontend deployment **succeeded**: `appgdep_6b1c42cf95f8819184da93017df7ee40`, Site source commit `3a540a79c6d0d3506b44f588cdc79ac0c4c40892`, application source pinned above. URL: https://trisocmd-staging-review.rayankhoramipsn.chatgpt.site . Owner-only audience, staging-only Supabase destinations, CSP and noindex were preserved. The staged changed assets/entrypoints match the approved application source. No new payment, payout, email or push provider was activated.
+
+### Hosted acceptance — incomplete, do not mark the phase complete
+
+The Cloud shell's HTTPS CONNECT to the staging Supabase host returned **403**. A request to add only the staging API and private frontend hostnames was cancelled; subsequent environment status still shows no custom allowed hosts. No dedicated staging-account login or staging Auth-admin credential is bound. No dedicated account was created, no customer account was impersonated, and no real-account moderation action was performed.
+
+Pending: actual authorized message delivery/non-delivery and false positives; warning/history; temporary suspension; manual permanent ban; same-session Restore; direct JWT/REST bypass denial; actual private Storage upload/delete denial and retained bytes; existing order/support operations and cross-account isolation; responsive EN/FA/AR browser states; actual one-hour expiry. Earlier local native/browser results remain valid isolated evidence, not hosted acceptance.
+
+Next owner-side prerequisite: permit only `cxtytbjvdlngahytfilr.supabase.co` and `trisocmd-staging-review.rayankhoramipsn.chatgpt.site` in this Cloud environment and supply dedicated staging test access through secure environment bindings, or run the approved dedicated-account acceptance from the owner's browser. Never send passwords, access tokens or real verification links in chat. Resume tests on the already-applied correction; do not apply it again. For expiry, use the minimum supported one-hour suspension and verify automatic restoration after server expiry without editing the database clock/duration. Retain dedicated test records and audit evidence.
+
 ## Corrective review — 2026-12-08 (Asia/Tehran)
 
 **Current hosted facts:** read-only inspection of TRISO TEST confirms the original chat moderation tables/functions/triggers are present. Its migration-history row is absent; the earlier unapplied statements below are historical. Do not reapply the original CREATE script or repair migration history to force a rollout. No hosted migration, user restriction or business record was modified in this task.
